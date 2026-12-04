@@ -19,7 +19,7 @@ module OctocatalogDiff
   # arguments and then handing off to appropriate methods to perform the catalog-diff.
   class Cli
     # Version number
-    VERSION = OctocatalogDiff::Version::VERSION
+    VERSION = OctocatalogDiff::VERSION
 
     # Exit codes
     EXITCODE_SUCCESS_NO_DIFFS = 0

@@ -85,9 +85,7 @@ module OctocatalogDiff
           end
         else
           if @options[:create_symlinks] && @options[:environment]
-            unless logger.nil?
-              logger.warn '--create-symlinks with --environment ignored unless --preserve-environments is used'
-            end
+            logger.warn '--create-symlinks with --environment ignored unless --preserve-environments is used' unless logger.nil?
           elsif @options[:create_symlinks]
             logger.warn '--create-symlinks is ignored unless --preserve-environments is used' unless logger.nil?
           elsif @options[:environment]
@@ -101,9 +99,7 @@ module OctocatalogDiff
       # @param server_urls [String] String for server_urls in puppetdb.conf
       # @param server_url_timeout [Integer] Value for server_url_timeout in puppetdb.conf
       def install_puppetdb_conf(logger, server_urls, server_url_timeout = 30)
-        unless server_urls.is_a?(String)
-          raise ArgumentError, "server_urls must be a string, got a: #{server_urls.class}"
-        end
+        raise ArgumentError, "server_urls must be a string, got a: #{server_urls.class}" unless server_urls.is_a?(String)
 
         server_url_timeout ||= 30 # If called with nil argument, supply default
         unless server_url_timeout.is_a?(Integer)
@@ -143,9 +139,7 @@ module OctocatalogDiff
       # Install the fact file in temporary directory
       # @param options [Hash] Options
       def install_fact_file(logger, options)
-        unless @facts_terminus == 'yaml'
-          raise ArgumentError, "Called install_fact_file but :facts_terminus = #{@facts_terminus}"
-        end
+        raise ArgumentError, "Called install_fact_file but :facts_terminus = #{@facts_terminus}" unless @facts_terminus == 'yaml'
         unless options[:node].is_a?(String) && !options[:node].empty?
           raise ArgumentError, 'Called install_fact_file without node, or with an empty node'
         end
@@ -154,6 +148,7 @@ module OctocatalogDiff
           options[:facts].dup
         elsif options[:fact_file]
           raise Errno::ENOENT, "Fact file #{options[:fact_file]} does not exist" unless File.file?(options[:fact_file])
+
           fact_file_opts = { fact_file_string: File.read(options[:fact_file]) }
           fact_file_opts[:backend] = Regexp.last_match(1).to_sym if options[:fact_file] =~ /.{1,1000}\.(\w+)$/
           OctocatalogDiff::Facts.new(fact_file_opts)
@@ -201,6 +196,7 @@ module OctocatalogDiff
       # @param enc [String] Path to ENC script, relative to checkout
       def install_enc(logger)
         raise ArgumentError, 'A node must be specified when using an ENC' unless @node.is_a?(String)
+
         enc_obj = OctocatalogDiff::CatalogUtil::ENC.new(@options.merge(tempdir: @tempdir))
         enc_obj.execute(logger)
         raise "Failed ENC: #{enc_obj.error_message}" if enc_obj.error_message
@@ -223,9 +219,8 @@ module OctocatalogDiff
       def install_hiera_config(logger, options)
         # Validate hiera config file
         hiera_config = options[:hiera_config]
-        unless hiera_config.is_a?(String)
-          raise ArgumentError, "Called install_hiera_config with a #{hiera_config.class} argument"
-        end
+        raise ArgumentError, "Called install_hiera_config with a #{hiera_config.class} argument" unless hiera_config.is_a?(String)
+
         file_src = if hiera_config.start_with? '/'
           hiera_config
         elsif hiera_config =~ %r{^environments/#{Regexp.escape(environment)}/}
@@ -237,12 +232,13 @@ module OctocatalogDiff
 
         # Munge datadir in hiera config file
         obj = YAML.unsafe_load_file(file_src)
-        version = obj['version'] || obj[:version] || 3
-        if version.to_i == 5
-          update_hiera_config_v5(logger, options, obj)
-        else
-          update_hiera_config_v3(logger, options, obj)
+        version = (obj['version'] || obj[:version]).to_i
+        unless version == 5
+          raise ArgumentError,
+                "Only Hiera v5 configuration is supported (got version #{version.zero? ? 'unknown/v3' : version} in #{file_src})"
         end
+
+        update_hiera_config_v5(logger, options, obj)
 
         # Write properly formatted hiera config file into temporary directory
         File.open(File.join(@tempdir, 'hiera.yaml'), 'w') { |f| f.write(obj.to_yaml.gsub('!ruby/sym ', ':')) }
@@ -269,6 +265,7 @@ module OctocatalogDiff
           raise ArgumentError, '--puppetdb-ssl-ca must be provided for client auth' unless options[:puppetdb_ssl_ca]
           raise ArgumentError, '--puppetdb-ssl-client-cert must be provided' unless options[:puppetdb_ssl_client_cert]
           raise ArgumentError, '--puppetdb-ssl-client-key must be provided' unless options[:puppetdb_ssl_client_key]
+
           install_ssl_client(logger, options)
         end
 
@@ -280,25 +277,6 @@ module OctocatalogDiff
       end
 
       private
-
-      # Jump-off for hiera v3 (or earlier)
-      # @param logger [Logger] Logger object
-      # @param options [Hash] Options hash
-      # @param obj [Hash] Parsed hiera.yaml file
-      def update_hiera_config_v3(logger, options, obj)
-        ([obj[:backends]].flatten || %w(yaml json)).each do |key|
-          next unless obj.key?(key.to_sym) && !obj[key.to_sym][:datadir].nil?
-          obj[key.to_sym][:datadir] = hiera_munge(options, obj[key.to_sym][:datadir])
-
-          # Make sure the directory exists. If not, log a warning. This is *probably* a setup error, but we don't
-          # want it to be fatal in case (for example) someone is doing an octocatalog-diff to verify moving this
-          # directory around or even setting up Hiera for the very first time.
-          unless File.directory?(obj[key.to_sym][:datadir])
-            message = "WARNING: Hiera datadir for #{key} doesn't seem to exist at #{obj[key.to_sym][:datadir]}"
-            logger.warn message
-          end
-        end
-      end
 
       # Jump-off for hiera v5
       # @param logger [Logger] Logger object
@@ -312,6 +290,7 @@ module OctocatalogDiff
         if obj[defaults_key].is_a?(Hash)
           [:datadir, 'datadir'].each do |key|
             next unless obj[defaults_key].key?(key)
+
             obj[defaults_key][key] = hiera_munge(options, obj[defaults_key][key])
           end
         end
@@ -321,6 +300,7 @@ module OctocatalogDiff
           obj[hierarchy_key].each do |level|
             [:datadir, 'datadir'].each do |key|
               next unless level.key?(key)
+
               if options[:hiera_path_strip].is_a?(String)
                 level[key] = hiera_munge(options, level[key])
               elsif options[:hiera_path].is_a?(String)
@@ -340,16 +320,16 @@ module OctocatalogDiff
       def hiera_munge(options, current_value)
         return if current_value.nil?
 
+        result = current_value.dup
         if options[:hiera_path_strip].is_a?(String)
-          rexp1 = Regexp.new('^' + options[:hiera_path_strip])
-          current_value.sub!(rexp1, @tempdir)
+          result.sub!(Regexp.new("^#{options[:hiera_path_strip]}"), @tempdir)
         elsif options[:hiera_path].is_a?(String)
-          current_value = File.join(@tempdir, 'environments', environment, options[:hiera_path])
+          result = File.join(@tempdir, 'environments', environment, options[:hiera_path])
         end
-        rexp2 = Regexp.new('%{(::)?environment}')
-        current_value.sub!(rexp2, environment)
+        result = File.join(@tempdir, 'environments', environment, result) unless result.start_with?('/')
+        result.sub!(Regexp.new('%{(::)?environment}'), environment)
 
-        current_value
+        result
       end
 
       # Install SSL certificate authority certificate
@@ -358,6 +338,7 @@ module OctocatalogDiff
       def install_ssl_ca(logger, options)
         ca_file = options[:puppetdb_ssl_ca]
         raise Errno::ENOENT, 'SSL CA file does not exist' unless File.file?(ca_file)
+
         ca_content = File.read(ca_file)
         ca_outfile = File.join(@tempdir, 'var', 'ssl', 'certs', 'ca.pem')
         File.open(ca_outfile, 'w') { |f| f.write(ca_content) }
@@ -370,6 +351,7 @@ module OctocatalogDiff
       def install_ssl_crl(logger, options)
         crl_file = options[:puppetdb_ssl_crl]
         raise Errno::ENOENT, 'SSL CRL file does not exist' unless File.file?(crl_file)
+
         crl_content = File.read(crl_file)
         crl_outfile = File.join(@tempdir, 'var', 'ssl', 'crl.pem')
         File.open(crl_outfile, 'w') { |f| f.write(crl_content) }
@@ -403,6 +385,7 @@ module OctocatalogDiff
 
       def install_ssl_client_password(logger, password)
         return unless password
+
         password_outfile = File.join(@tempdir, 'var', 'ssl', 'private', 'password')
         File.open(password_outfile, 'w') { |f| f.write(password) }
         logger.debug "Installed SSL client key password in #{password_outfile}"

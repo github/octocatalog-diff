@@ -4,7 +4,6 @@ require 'diffy'
 require 'digest'
 require 'hashdiff'
 require 'json'
-require 'set'
 require 'stringio'
 
 require_relative '../catalog'
@@ -94,6 +93,7 @@ module OctocatalogDiff
           unless item.key?(:type) || item.key?(:title) || item.key?(:attr)
             raise ArgumentError, "Argument #{item.inspect} does not contain :type, :title, or :attr"
           end
+
           item[:type] ||= '*'
           item[:title] ||= '*'
           item[:attr] ||= '*'
@@ -118,6 +118,7 @@ module OctocatalogDiff
         # list of dynamic ignores.
         @catalog2_raw.resources.each do |resource|
           next unless tagged_for_ignore?(resource)
+
           ignore(type: resource['type'], title: resource['title'])
           @logger.debug "Ignoring type='#{resource['type']}', title='#{resource['title']}' based on tag in to-catalog"
         end
@@ -129,6 +130,7 @@ module OctocatalogDiff
         @catalog1_raw.resources.each do |resource|
           next if @catalog2_raw.resource(type: resource['type'], title: resource['title'])
           next unless tagged_for_ignore?(resource)
+
           ignore(type: resource['type'], title: resource['title'])
           @logger.debug "Ignoring type='#{resource['type']}', title='#{resource['title']}' based on tag in from-catalog"
         end
@@ -158,6 +160,7 @@ module OctocatalogDiff
       def tagged_for_ignore?(resource)
         return false unless @opts[:ignore_tags].is_a?(Array)
         return false unless resource.key?('tags') && resource['tags'].is_a?(Array)
+
         @opts[:ignore_tags].each do |tag|
           # tag_with_type will be like: 'ignored_catalog_diff__mymodule__mytype'
           tag_with_type = [tag, resource['type'].downcase.gsub(/\W/, '_')].join('__')
@@ -261,8 +264,8 @@ module OctocatalogDiff
 
           # Process each attribute in the resource
           resource.each do |k, v|
-            # Title was pre-processed
-            next if ['title', 'type'].include? k
+            # Title/type were pre-processed; 'kind' is Puppet 8/OpenVox internal resource metadata
+            next if ['title', 'type', 'kind'].include? k
 
             # Handle parameters
             if k == 'parameters'
@@ -304,6 +307,7 @@ module OctocatalogDiff
             return true if operator == '=~>'
           elsif operator == '=&>'
             next if line.strip == '\\ No newline at end of file' && newline_alerts == 2
+
             return false
           end
         end
@@ -311,7 +315,7 @@ module OctocatalogDiff
         # At this point, we did not return out of the loop early. This means that for
         # '=~>' no matches were found at all, so we should return false. Or for '=&>'
         # every diff matched, so we should return true.
-        operator == '=~>' ? false : true
+        operator != '=~>'
       end
 
       # Determine whether a particular attribute matches a rule
@@ -327,9 +331,11 @@ module OctocatalogDiff
         # Start with '+' or '-' indicates attribute was added or removed
         if rule_attr.start_with?('+')
           return false unless old_val.nil?
+
           rule_attr.sub!(/^\+/, '')
         elsif rule_attr.start_with?('-')
           return false unless new_val.nil?
+
           rule_attr.sub!(/^-/, '')
         end
 
@@ -341,7 +347,7 @@ module OctocatalogDiff
         #   =~>  Change must match regexp (one line of change matching is sufficient)
         #   =&>  Change must match regexp (all lines of change MUST match regexp)
         #   =s>  Change must be array and contain identical elements, ignoring order
-        if rule_attr =~ /\A(.+?)(=[\-\+~&s]?>)(.+)/m
+        if rule_attr =~ /\A(.+?)(=[-+~&s]?>)(.+)/m
           rule_attr = Regexp.last_match(1)
           operator = Regexp.last_match(2)
           value = Regexp.last_match(3)
@@ -357,13 +363,14 @@ module OctocatalogDiff
           elsif ['=~>', '=&>'].include? operator
             begin
               my_regex = Regexp.new(value, Regexp::IGNORECASE)
-            rescue RegexpError => exc
+            rescue RegexpError => e
               key = "#{rule[:type]}[#{rule[:title]}] #{rule_attr.gsub(/\f/, '::')} =~ #{value}"
-              raise RegexpError, "Invalid ignore regexp for #{key}: #{exc.message}"
+              raise RegexpError, "Invalid ignore regexp for #{key}: #{e.message}"
             end
             matcher = ->(x, y) { regexp_operator_match?(operator, my_regex, x, y) }
           elsif operator == '=s>'
             raise ArgumentError, "Invalid ignore option for =s>, must be '='" unless value == '='
+
             matcher = ->(x, y) { x.is_a?(Array) && y.is_a?(Array) && Set.new(x) == Set.new(y) }
           end
         end
@@ -374,16 +381,14 @@ module OctocatalogDiff
           rule_attr_clean = rule_attr.gsub(/^\f+/, '')
           hash_attr_regexp = Regexp.new(beginning + Regexp.escape(rule_attr_clean) + ending, Regexp::IGNORECASE)
 
-          if attrib.is_a?(Array)
-            return attrib.all? { |a| a.match?(hash_attr_regexp) && matcher.call(old_val, new_val) }
-          end
-          return attrib.match?(hash_attr_regexp) && matcher.call(old_val, new_val)
+          return attrib.all? { |a| a.match?(hash_attr_regexp) && matcher.call(old_val, new_val) } if attrib.is_a?(Array)
+
+          attrib.match?(hash_attr_regexp) && matcher.call(old_val, new_val)
         else
           s = attrib.is_a?(Array) ? attrib.map(&:downcase) : attrib.downcase.split(/\f/)
-          if attrib.is_a?(Array)
-            return attrib.all? { |a| s.include?(a.downcase) && matcher.call(old_val, new_val) }
-          end
-          return s.include?(rule_attr.downcase) && matcher.call(old_val, new_val)
+          return attrib.all? { |a| s.include?(a.downcase) && matcher.call(old_val, new_val) } if attrib.is_a?(Array)
+
+          s.include?(rule_attr.downcase) && matcher.call(old_val, new_val)
         end
       end
 
@@ -415,12 +420,21 @@ module OctocatalogDiff
         if rule[:attr].is_a?(Regexp)
           return false unless hsh[:attr].is_a?(String)
           return false unless rule[:attr].match(hsh[:attr])
+
           return ignore_match_true(hsh, rule)
         end
 
+        # A multi-line ignore: every condition in the array must match (AND)
+        if rule[:attr].is_a?(Array)
+          return rule[:attr].all? do |cond|
+            ignore_match?(rule.merge(attr: cond), diff_type, hsh, old_val, new_val)
+          end
+        end
+
         # Special 'attributes': Ignore specific diff types (+ add, - remove, ~ and ! change)
-        if rule[:attr] =~ /\A[\-\+~!]+\Z/
+        if rule[:attr] =~ /\A[-+~!]+\Z/
           return ignore_match_true(hsh, rule) if rule[:attr].include?(diff_type)
+
           return false
         end
 
@@ -429,14 +443,7 @@ module OctocatalogDiff
         return ignore_match_true(hsh, rule) if rule[:attr] == '*'
         return false if hsh[:attr].nil?
 
-        # Attributes that match values
-        if rule[:attr].is_a?(Array)
-          rule[:attr].each do |attrib|
-            return false unless attr_match_rule?(rule.merge(attr: attrib), hsh[:attr], old_val, new_val)
-          end
-        else
-          return false unless attr_match_rule?(rule, hsh[:attr], old_val, new_val)
-        end
+        return false unless attr_match_rule?(rule, hsh[:attr], old_val, new_val)
 
         # Still here? Must be true.
         ignore_match_true(hsh, rule)
@@ -636,6 +643,7 @@ module OctocatalogDiff
         return hash_in if key_array.empty?
         return hash_in unless hash_in.is_a?(Hash)
         return nil unless hash_in.key?(key_array[0])
+
         next_key = key_array.shift
         dig_out_key(hash_in[next_key], key_array)
       end
@@ -646,6 +654,7 @@ module OctocatalogDiff
       # @return [Hash] Internal simplified hash object
       def catalog_resources(catalog_in, name = 'Passed catalog')
         return catalog_in.resources if catalog_in.is_a?(OctocatalogDiff::Catalog)
+
         raise OctocatalogDiff::Errors::DifferError, "#{name} is not a valid catalog (input datatype: #{catalog_in.class})"
       end
 

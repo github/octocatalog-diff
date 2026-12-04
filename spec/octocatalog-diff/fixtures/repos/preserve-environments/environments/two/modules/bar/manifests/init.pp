@@ -5,7 +5,7 @@ class bar (
 
   file { '/tmp/bar':
     owner   => 'two',
-    content => $::environment,
+    content => $environment,
   }
 
   file { '/tmp/bar-static.txt':

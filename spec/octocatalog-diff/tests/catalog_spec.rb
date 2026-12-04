@@ -228,9 +228,9 @@ describe OctocatalogDiff::Catalog do
       describe '#resource' do
         it 'should contain known a type:title element' do
           parameters = {
-            'ensure'           => 'present',
-            'require'          => 'Noop[puppet/repos-configured]',
-            'old-parameter'    => 'old value',
+            'ensure' => 'present',
+            'require' => 'Noop[puppet/repos-configured]',
+            'old-parameter' => 'old value',
             'common-parameter' => 'old value'
           }
           result = @catalog.resource(type: 'Package', title: 'rubygems1.8')
@@ -288,7 +288,7 @@ describe OctocatalogDiff::Catalog do
         allow(obj).to receive(:retries).and_return(0)
         allow(obj).to receive(:resource).and_raise(OctocatalogDiff::Errors::CatalogError, /Broken!/)
         allow(obj).to receive(:resources).and_raise(OctocatalogDiff::Errors::CatalogError, /Broken!/)
-        allow(obj).to receive(:"valid?").and_return(false)
+        allow(obj).to receive(:valid?).and_return(false)
         allow(OctocatalogDiff::Catalog::Computed).to receive(:new).and_return(obj)
         @catalog = OctocatalogDiff::Catalog.create(compiled_catalog_opts)
       end
@@ -414,200 +414,6 @@ describe OctocatalogDiff::Catalog do
 end
 
 describe OctocatalogDiff::Catalog do
-  describe '#resources_missing_from_catalog' do
-    let(:catalog) do
-      opts = {
-        compare_file_text: false,
-        node: 'my.rspec.node',
-        json: File.read(OctocatalogDiff::Spec.fixture_path('catalogs/tiny-catalog.json'))
-      }
-      OctocatalogDiff::Catalog.create(opts)
-    end
-
-    it 'should raise error if resource is not in expected format' do
-      test_arg = ['Foo-Bar']
-      expect { catalog.send(:resources_missing_from_catalog, test_arg) }.to raise_error(ArgumentError, /Resource Foo-Bar /)
-    end
-
-    it 'should return full array when no matches' do
-      allow(catalog).to receive(:resource).with(type: 'Foo', title: 'bar').and_return(nil)
-      allow(catalog).to receive(:resource).with(type: 'Baz', title: 'biff').and_return(nil)
-      test_arg = ['Foo[bar]', 'Baz[biff]']
-      result = catalog.send(:resources_missing_from_catalog, test_arg)
-      expect(result).to eq(['Foo[bar]', 'Baz[biff]'])
-    end
-
-    it 'should remove matching entries' do
-      allow(catalog).to receive(:resource).with(type: 'Foo', title: 'bar').and_return(nil)
-      allow(catalog).to receive(:resource).with(type: 'Baz', title: 'biff').and_return(true)
-      test_arg = ['Foo[bar]', 'Baz[biff]']
-      result = catalog.send(:resources_missing_from_catalog, test_arg)
-      expect(result).to eq(['Foo[bar]'])
-    end
-
-    it 'should return empty array with all matches' do
-      allow(catalog).to receive(:resource).with(type: 'Foo', title: 'bar').and_return(true)
-      allow(catalog).to receive(:resource).with(type: 'Baz', title: 'biff').and_return(true)
-      test_arg = ['Foo[bar]', 'Baz[biff]']
-      result = catalog.send(:resources_missing_from_catalog, test_arg)
-      expect(result).to eq([])
-    end
-  end
-
-  describe '#validate_references' do
-    it 'should return nil if no reference validation is requested' do
-      opts = {
-        compare_file_text: false,
-        node: 'my.rspec.node',
-        json: File.read(OctocatalogDiff::Spec.fixture_path('catalogs/reference-validation-broken.json'))
-      }
-      catalog = OctocatalogDiff::Catalog.create(opts)
-      result = catalog.validate_references
-      expect(result).to be_nil
-    end
-
-    it 'should not attempt reference validation under puppet 5' do
-      opts = {
-        compare_file_text: false,
-        validate_references: %w(before notify require subscribe),
-        node: 'my.rspec.node',
-        json: File.read(OctocatalogDiff::Spec.fixture_path('catalogs/reference-validation-broken.json')),
-        compilation_dir: '/var/folders/dw/5ftmkqk972j_kw2fdjyzdqdw0000gn/T/d20161223-46780-x10xaf/environments/production'
-      }
-      allow_any_instance_of(OctocatalogDiff::Catalog).to receive(:puppet_version).and_return('5.0.0')
-      catalog = OctocatalogDiff::Catalog.create(opts)
-      expect(catalog.valid?).to eq(true)
-    end
-
-    it 'should indicate the invalid catalog if reference validation is requested' do
-      opts = {
-        compare_file_text: false,
-        validate_references: %w(before notify require subscribe),
-        node: 'my.rspec.node',
-        json: File.read(OctocatalogDiff::Spec.fixture_path('catalogs/reference-validation-broken.json')),
-        compilation_dir: '/var/folders/dw/5ftmkqk972j_kw2fdjyzdqdw0000gn/T/d20161223-46780-x10xaf/environments/production'
-      }
-      allow_any_instance_of(OctocatalogDiff::Catalog).to receive(:puppet_version).and_return('4.10.0')
-      catalog = OctocatalogDiff::Catalog.create(opts)
-      error_str = [
-        'Catalog has broken references: exec[subscribe caller 1](modules/test/manifests/subscribe_callers.pp:2)' \
-          ' -> subscribe[Exec[subscribe target]]',
-        'exec[subscribe caller 2](modules/test/manifests/subscribe_callers.pp:7) -> subscribe[Exec[subscribe target]]',
-        'exec[subscribe caller 2](modules/test/manifests/subscribe_callers.pp:7) -> subscribe[Exec[subscribe target 2]]',
-        'exec[subscribe caller 3](modules/test/manifests/subscribe_callers.pp:15) -> subscribe[Exec[subscribe target]]'
-      ].join('; ')
-      expect(catalog.valid?).to eq(false)
-      expect(catalog.error_message).to eq(error_str)
-    end
-  end
-
-  describe '#format_missing_references' do
-    before(:each) do
-      opts = { json: File.read(OctocatalogDiff::Spec.fixture_path('catalogs/reference-validation-broken.json')) }
-      @test_obj = OctocatalogDiff::Catalog.create(opts)
-    end
-
-    context 'with invalid input' do
-      it 'should raise ArgumentError if non-array is provided' do
-        expect do
-          @test_obj.send(:format_missing_references, 'Hi there')
-        end.to raise_error(ArgumentError, /format_missing_references\(\) requires a non-empty array as input/)
-      end
-
-      it 'should raise ArgumentError if empty array is provided' do
-        expect do
-          @test_obj.send(:format_missing_references, [])
-        end.to raise_error(ArgumentError, /format_missing_references\(\) requires a non-empty array as input/)
-      end
-    end
-
-    context 'with compilation directory specified and matching' do
-      it 'should strip compilation directory' do
-        allow(@test_obj).to receive(:compilation_dir)
-          .and_return('/var/folders/dw/foo/environments/production')
-        obj = {
-          source: {
-            'file' => '/var/folders/dw/foo/environments/production/modules/foo/manifests/bar.pp',
-            'line' => 23,
-            'type' => 'Baz',
-            'title' => 'buzz'
-          },
-          target_type: 'Foo',
-          target_value: 'bar'
-        }
-        result = @test_obj.send(:format_missing_references, [obj])
-        expect(result).to eq('baz[buzz](modules/foo/manifests/bar.pp:23) -> foo[bar]')
-      end
-    end
-
-    context 'with compilation directory specified and not matching' do
-      it 'should not strip compilation directory' do
-        allow(@test_obj).to receive(:compilation_dir)
-          .and_return('/var/folders/dw/bar/environments/production')
-        obj = {
-          source: {
-            'file' => '/var/folders/dw/foo/environments/production/modules/foo/manifests/bar.pp',
-            'line' => 23,
-            'type' => 'Baz',
-            'title' => 'buzz'
-          },
-          target_type: 'Foo',
-          target_value: 'bar'
-        }
-        result = @test_obj.send(:format_missing_references, [obj])
-        expect(result).to eq('baz[buzz](/var/folders/dw/foo/environments/production/modules/foo/manifests/bar.pp:23) -> foo[bar]')
-      end
-    end
-
-    context 'with compilation directory not specified' do
-      it 'should not strip compilation directory' do
-        allow(@test_obj).to receive(:compilation_dir).and_return(nil)
-        obj = {
-          source: {
-            'file' => '/var/folders/dw/foo/environments/production/modules/foo/manifests/bar.pp',
-            'line' => 23,
-            'type' => 'Baz',
-            'title' => 'buzz'
-          },
-          target_type: 'Foo',
-          target_value: 'bar'
-        }
-        result = @test_obj.send(:format_missing_references, [obj])
-        expect(result).to eq('baz[buzz](/var/folders/dw/foo/environments/production/modules/foo/manifests/bar.pp:23) -> foo[bar]')
-      end
-    end
-
-    context 'with multiple targets for the same resource' do
-      it 'should display each target separately' do
-        allow(@test_obj).to receive(:compilation_dir).and_return(nil)
-        src = {
-          'file' => '/var/folders/dw/foo/environments/production/modules/foo/manifests/bar.pp',
-          'line' => 23,
-          'type' => 'Baz',
-          'title' => 'buzz'
-        }
-        obj = [
-          {
-            source: src,
-            target_type: 'Foo',
-            target_value: 'bar'
-          },
-          {
-            source: src,
-            target_type: 'Fizz',
-            target_value: 'buzz'
-          }
-        ]
-        answer = [
-          'baz[buzz](/var/folders/dw/foo/environments/production/modules/foo/manifests/bar.pp:23) -> foo[bar]',
-          'baz[buzz](/var/folders/dw/foo/environments/production/modules/foo/manifests/bar.pp:23) -> fizz[buzz]'
-        ].join('; ')
-        result = @test_obj.send(:format_missing_references, obj)
-        expect(result).to eq(answer)
-      end
-    end
-  end
-
   describe '#build_resource_hash' do
     before(:each) do
       resource_array = [
@@ -634,7 +440,7 @@ describe OctocatalogDiff::Catalog do
       described_object = described_class.allocate
       expect(described_object).to receive(:resources).and_return(resource_array)
       described_object.send(:build_resource_hash)
-      @resource_hash = described_object.instance_variable_get(:'@resource_hash')
+      @resource_hash = described_object.instance_variable_get(:@resource_hash)
     end
 
     it 'should contain the entry for the titled resource' do

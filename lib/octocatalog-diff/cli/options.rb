@@ -70,7 +70,7 @@ module OctocatalogDiff
             obj.parse(parser, options)
           end
           parser.on_tail('-v', '--version', 'Show version information about this program and quit.') do
-            puts "octocatalog-diff #{OctocatalogDiff::Version::VERSION}"
+            puts "octocatalog-diff #{OctocatalogDiff::VERSION}"
             exit
           end
         end.parse! argv

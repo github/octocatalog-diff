@@ -3,7 +3,6 @@
 require 'openssl'
 require 'socket'
 require 'tempfile'
-require 'thread'
 
 class SSLTestServer
   attr_reader :port
@@ -21,6 +20,7 @@ class SSLTestServer
     3.times do
       @port = File.read(file.path).to_i
       break if @port > 0
+
       sleep 0.1
     end
     stop unless @port > 0
@@ -45,8 +45,8 @@ class SSLTestServer
     ctx.cert        = OpenSSL::X509::Certificate.new(options[:cert])
     ctx.key         = OpenSSL::PKey::RSA.new(options[:rsa_key])
     if Gem::Version.new(OpenSSL::VERSION) >= Gem::Version.new('2.1.0')
-      ctx.min_version = OpenSSL::SSL::SSL3_VERSION
-      ctx.max_version = OpenSSL::SSL::TLS1_2_VERSION
+      ctx.min_version = OpenSSL::SSL::TLS1_2_VERSION
+      ctx.max_version = OpenSSL::SSL::TLS1_3_VERSION
     end
     ctx.verify_mode = if options[:client_verify]
       OpenSSL::SSL::VERIFY_PEER | OpenSSL::SSL::VERIFY_FAIL_IF_NO_PEER_CERT
@@ -60,15 +60,27 @@ class SSLTestServer
     raw_server = TCPServer.new(0)
     port = Socket.getnameinfo(raw_server.getsockname, Socket::NI_NUMERICHOST | Socket::NI_NUMERICSERV)[1].to_i
     ssl_server = OpenSSL::SSL::SSLServer.new(raw_server, ctx)
+    ssl_server.start_immediately = false
 
     File.open(tmpfile, 'w') { |f| f.write(port) }
 
     10.times do
       begin
         socket = ssl_server.accept
+        socket.accept
       rescue OpenSSL::SSL::SSLError, Errno::ECONNRESET
-        # This occurs during certain integration tests that fail to authenticate. Catch this error
-        # to avoid printing stack traces that are expected.
+        # Drain unread client handshake flight before closing so Linux sends FIN + TLS alert, not TCP RST
+        begin
+          socket&.to_io&.read_nonblock(16_384)
+        rescue StandardError
+          nil
+        end
+        sleep 0.05
+        begin
+          socket&.close
+        rescue StandardError
+          nil
+        end
         next
       end
 
@@ -78,11 +90,9 @@ class SSLTestServer
         until (line = socket.readline).rstrip.empty?
           header << line.strip
         end
-        if header.first =~ /^POST/
-          if (cl = header.select { |x| x =~ /^Content-Length: (\d+)/i }).any?
-            cl.first =~ /^Content-Length: (\d+)/i
-            body = socket.read(Regexp.last_match(1).to_i)
-          end
+        if (header.first =~ /^POST/) && (cl = header.select { |x| x =~ /^Content-Length: (\d+)/i }).any?
+          cl.first =~ /^Content-Length: (\d+)/i
+          body = socket.read(Regexp.last_match(1).to_i)
         end
       rescue EOFError
         # do nothing
@@ -92,6 +102,7 @@ class SSLTestServer
       if options[:require_header]
         options[:require_header].each do |k, v|
           next if header.include?("#{k}: #{v}")
+
           missing_header_error = k
         end
       end

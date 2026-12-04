@@ -1,4 +1,4 @@
-source 'https://rubygems.org'
+source ENV.fetch('GEM_SOURCE', nil) || 'https://rubygems.org'
 
 gemspec
 

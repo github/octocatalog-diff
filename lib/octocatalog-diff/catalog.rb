@@ -21,9 +21,8 @@ module OctocatalogDiff
 
     # Constructor
     def initialize(options = {})
-      unless options.is_a?(Hash)
-        raise ArgumentError, "#{self.class}.initialize requires hash argument, not #{options.class}"
-      end
+      raise ArgumentError, "#{self.class}.initialize requires hash argument, not #{options.class}" unless options.is_a?(Hash)
+
       @options = options
 
       # Basic settings
@@ -67,6 +66,7 @@ module OctocatalogDiff
         return OctocatalogDiff::Catalog::PuppetMaster.new(options) if options[:backend] == :puppetmaster
         return OctocatalogDiff::Catalog::Computed.new(options) if options[:backend] == :computed
         return OctocatalogDiff::Catalog::Noop.new(options) if options[:backend] == :noop
+
         raise ArgumentError, "Unknown backend :#{options[:backend]}"
       end
 
@@ -86,6 +86,7 @@ module OctocatalogDiff
     def build(logger = Logger.new(StringIO.new))
       # If already built, don't build again
       return if @built
+
       @built = true
 
       # The resource hash is computed the first time it's needed. For now initialize it as nil.
@@ -96,9 +97,6 @@ module OctocatalogDiff
       build_catalog(logger)
 
       # Perform post-generation processing of the catalog
-      return unless valid?
-
-      validate_references
       return unless valid?
 
       convert_file_resources if @options[:compare_file_text]
@@ -152,6 +150,7 @@ module OctocatalogDiff
     def error_message
       build
       return nil if @error_message.nil? || !@error_message.is_a?(String)
+
       @error_message[0, 20_000]
     end
 
@@ -160,6 +159,7 @@ module OctocatalogDiff
     # @param error [String] Error message
     def error_message=(error)
       raise ArgumentError, 'Error message must be a string' unless error.is_a?(String)
+
       @error_message = error
       @catalog = nil
       @catalog_json = nil
@@ -179,9 +179,11 @@ module OctocatalogDiff
     # @return [Hash] Resource item
     def resource(opts = {})
       raise ArgumentError, ':type and :title are required' unless opts[:type] && opts[:title]
+
       build
       build_resource_hash if @resource_hash.nil?
       return nil unless @resource_hash[opts[:type]].is_a?(Hash)
+
       @resource_hash[opts[:type]][opts[:title]]
     end
 
@@ -195,6 +197,7 @@ module OctocatalogDiff
       return @catalog['catalog']['resources'] if @catalog['catalog'].is_a?(Hash) && @catalog['catalog']['resources'].is_a?(Array)
       return @catalog['data']['resources'] if @catalog['data'].is_a?(Hash) && @catalog['data']['resources'].is_a?(Array)
       return @catalog['resources'] if @catalog['resources'].is_a?(Array)
+
       # This is a bug condition
       # :nocov:
       raise "BUG: catalog has no data::resources or ::resources array. Please report this. #{@catalog.inspect}"
@@ -215,103 +218,7 @@ module OctocatalogDiff
       !@catalog.nil?
     end
 
-    # Determine if all of the (before, notify, require, subscribe) targets are actually in the catalog.
-    # Raise a OctocatalogDiff::Errors::ReferenceValidationError for any found to be missing.
-    # Uses @options[:validate_references] to influence which references are checked.
-    def validate_references
-      # If we've already done the validation, don't do it again
-      return if @references_validated
-      @references_validated = true
-
-      # Skip out early if no reference validation has been requested.
-      unless @options[:validate_references].is_a?(Array) && @options[:validate_references].any?
-        return
-      end
-
-      # Puppet 5 has reference validation built-in and enabled, so there won't even be a valid catalog if
-      # there were invalid references. It's pointless to perform validation of our own.
-      return if puppet_version && puppet_version >= '5.0.0'
-
-      # Iterate over all the resources and check each one that has one of the attributes being checked.
-      # Keep track of all references that are missing for ultimate inclusion in the error message.
-      missing = []
-      resources.each do |x|
-        @options[:validate_references].each do |r|
-          next unless x.key?('parameters')
-          next unless x['parameters'].key?(r)
-          missing_resources = resources_missing_from_catalog(x['parameters'][r])
-          next unless missing_resources.any?
-          missing.concat missing_resources.map { |missing_target| { source: x, target_type: r, target_value: missing_target } }
-        end
-      end
-      return if missing.empty?
-
-      # At this point there is at least one broken/missing reference. Format an error message and raise.
-      errors = format_missing_references(missing)
-      plural = errors =~ /;/ ? 's' : ''
-      self.error_message = "Catalog has broken reference#{plural}: #{errors}"
-    end
-
     private
-
-    # Private method: Format the name of the source file and line number, based on compilation directory and
-    # other settings. This is used by format_missing_references.
-    # @param source_file [String] Raw source file name from catalog
-    # @param line_number [Fixnum] Line number from catalog
-    # @return [String] Formatted source file
-    def format_source_file_line(source_file, line_number)
-      return '' if source_file.nil? || source_file.empty?
-      filename = if compilation_dir && source_file.start_with?(compilation_dir)
-        stripped_file = source_file[compilation_dir.length..-1]
-        stripped_file.start_with?('/') ? stripped_file[1..-1] : stripped_file
-      else
-        source_file
-      end
-      "(#{filename.sub(%r{^environments/production/}, '')}:#{line_number})"
-    end
-
-    # Private method: Format the missing references into human-readable text
-    # Error message will look like this:
-    # ---
-    # Catalog has broken references: exec[subscribe caller 1](file:line) -> subscribe[Exec[subscribe target]];
-    # exec[subscribe caller 2](file:line) -> subscribe[Exec[subscribe target]]; exec[subscribe caller 2](file:line) ->
-    # subscribe[Exec[subscribe target 2]]
-    # ---
-    # @param missing [Array] Array of missing references
-    # @return [String] Formatted references
-    def format_missing_references(missing)
-      unless missing.is_a?(Array) && missing.any?
-        raise ArgumentError, 'format_missing_references() requires a non-empty array as input'
-      end
-
-      formatted_references = missing.map do |obj|
-        # obj[:target_value] can be a string or an array. If it's an array, create a
-        # separate error message per element of that array. This allows the total number
-        # of errors to be correct.
-        src_ref = "#{obj[:source]['type'].downcase}[#{obj[:source]['title']}]"
-        src_file = format_source_file_line(obj[:source]['file'], obj[:source]['line'])
-        target_val = obj[:target_value].is_a?(Array) ? obj[:target_value] : [obj[:target_value]]
-        target_val.map { |tv| "#{src_ref}#{src_file} -> #{obj[:target_type].downcase}[#{tv}]" }
-      end.flatten
-      formatted_references.join('; ')
-    end
-
-    # Private method: Given a list of resources to check, return the references from
-    # that list that are missing from the catalog. (An empty array returned would indicate
-    # all references are present in the catalog.)
-    # @param resources_to_check [String / Array] Resources to check
-    # @return [Array] References that are missing from catalog
-    def resources_missing_from_catalog(resources_to_check)
-      [resources_to_check].flatten.select do |res|
-        unless res =~ /\A([\w:]+)\[(.+)\]\z/
-          raise ArgumentError, "Resource #{res} is not in the expected format"
-        end
-
-        type = Regexp.last_match(1)
-        title = normalized_title(Regexp.last_match(2), type)
-        resource(type: type, title: title).nil?
-      end
-    end
 
     # Private method: Given a title string, normalize it according to the rules
     # used by puppet 4.10.x for file resource title normalization:

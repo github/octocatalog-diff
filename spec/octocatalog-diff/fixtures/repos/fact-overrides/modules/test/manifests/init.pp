@@ -1,11 +1,11 @@
 class test {
   file { '/tmp/ipaddress':
-    content => $::ipaddress,
+    content => $facts['ipaddress'],
   }
 
-  if $foofoo {
+  if $facts['foofoo'] {
     file { '/tmp/foofoo':
-      content => $foofoo
+      content => $facts['foofoo'],
     }
   }
 }

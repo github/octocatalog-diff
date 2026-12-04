@@ -2,7 +2,6 @@
 
 require 'httparty'
 require 'json'
-require_relative '../external/pson/pure'
 
 module OctocatalogDiff
   module Util
@@ -51,15 +50,8 @@ module OctocatalogDiff
           if response.headers['content-type'] =~ %r{/json}
             begin
               return { code: 200, body: response.body, parsed: JSON.parse(response.body) }
-            rescue JSON::ParserError => exc
-              return { code: 500, body: response.body, error: "JSON parse error: #{exc.message}" }
-            end
-          end
-          if response.headers['content-type'] =~ %r{/pson}
-            begin
-              return { code: 200, body: response.body, parsed: PSON.parse(response.body) }
-            rescue PSON::ParserError => exc
-              return { code: 500, body: response.body, error: "PSON parse error: #{exc.message}" }
+            rescue JSON::ParserError => e
+              return { code: 500, body: response.body, error: "JSON parse error: #{e.message}" }
             end
           end
           return { code: 500, body: response.body, error: "Don't know how to parse: #{response.headers['content-type']}" }
@@ -75,9 +67,11 @@ module OctocatalogDiff
       # @return [Hash] SSL options generally named
       def self.wrap_ssl_options(options, prefix)
         return {} unless prefix
+
         result = {}
         options.keys.each do |key|
           next if key.to_s !~ /^#{prefix}_(ssl_.*)/
+
           result[Regexp.last_match[1].to_sym] = options[key]
         end
         ssl_options(result)
@@ -100,6 +94,7 @@ module OctocatalogDiff
           result[:verify] = true
           raise ArgumentError, ':ssl_ca must be passed' unless options[:ssl_ca].is_a?(String)
           raise Errno::ENOENT, "'#{options[:ssl_ca]}' not a file" unless File.file?(options[:ssl_ca])
+
           result[:ssl_ca_file] = options[:ssl_ca]
         else
           result[:verify] = false
@@ -114,6 +109,7 @@ module OctocatalogDiff
           elsif options[:ssl_client_p12].is_a?(String)
             result[:p12] = options[:ssl_client_p12]
             raise ArgumentError, 'pkcs12 requires a password' unless options[:ssl_client_password]
+
             result[:p12_password] = options[:ssl_client_password]
           else
             raise ArgumentError, 'SSL client auth enabled but no client keypair specified'
@@ -150,6 +146,7 @@ module OctocatalogDiff
         return true if options[:ssl_client_cert].is_a?(String) && options[:ssl_client_key].is_a?(String)
         return true if options[:ssl_client_pem].is_a?(String)
         return true if options[:ssl_client_p12].is_a?(String)
+
         false
       end
 
@@ -161,6 +158,7 @@ module OctocatalogDiff
       # @return [Boolean] see description
       def self.ssl_verify?(options)
         return options[:ssl_verify] unless options[:ssl_verify].nil?
+
         options[:ssl_ca].is_a?(String)
       end
     end

@@ -70,11 +70,7 @@ describe OctocatalogDiff::Catalog::Computed do
           expect(@logger_str.string).to match(%r{Symlinked.*environments/production ->.*/repos/default})
           expect(@logger_str.string).to match(/Installed hiera.yaml from/)
           expect(@logger_str.string).to match(/Installed fact file at/)
-          if OctocatalogDiff::Spec.major_version >= 6
-            expect(@logger_str.string).to match(/puppet catalog compile rspec-node.github.net/)
-          else
-            expect(@logger_str.string).to match(/puppet master --compile rspec-node.github.net/)
-          end
+          expect(@logger_str.string).to match(/puppet catalog compile rspec-node.github.net/)
           expect(@logger_str.string).to match(/Catalog succeeded on try 1/)
         end
       end
@@ -154,11 +150,7 @@ describe OctocatalogDiff::Catalog::Computed do
         it 'should have the correct log messages' do
           expect(@logger_str.string).to match(%r{Symlinked.*environments/production ->.*/repos/failing-catalog})
           expect(@logger_str.string).to match(/Installed fact file at/)
-          if OctocatalogDiff::Spec.major_version >= 6
-            expect(@logger_str.string).to match(/puppet catalog compile rspec-node.github.net/)
-          else
-            expect(@logger_str.string).to match(/puppet master --compile rspec-node.github.net/)
-          end
+          expect(@logger_str.string).to match(/puppet catalog compile rspec-node.github.net/)
           expect(@logger_str.string).to match(/Catalog failed on try 1/)
         end
       end
@@ -193,7 +185,7 @@ describe OctocatalogDiff::Catalog::Computed do
         before(:all) do
           @temp_puppet = Tempfile.new('puppet')
           @temp_puppet.write "#!/bin/sh\n"
-          @temp_puppet.write "echo '3.8.7'\n"
+          @temp_puppet.write "echo '8.34.0'\n"
           @temp_puppet.close
           FileUtils.chmod 0o755, @temp_puppet.path
         end
@@ -213,7 +205,7 @@ describe OctocatalogDiff::Catalog::Computed do
           }
           catalog = OctocatalogDiff::Catalog::Computed.new(opts)
           catalog.build
-          expect(catalog.puppet_version).to eq('3.8.7')
+          expect(catalog.puppet_version).to eq('8.34.0')
         end
       end
 
@@ -280,30 +272,28 @@ describe OctocatalogDiff::Catalog::Computed do
     end
 
     it 'should use an existing directory if provided' do
-      begin
-        dir = OctocatalogDiff::Spec.extract_fixture_repo('simple-repo')
-        opts = {
-          node: 'rspec-node-github.net',
-          branch: 'this-branch-is-invalid-on-purpose',
-          bootstrapped_dir: File.join(dir, 'git-repo'),
-          basedir: File.join(dir, 'git-repo'),
-          fact_file: OctocatalogDiff::Spec.fixture_path('facts/valid-facts.yaml')
-        }
-        obj = OctocatalogDiff::Catalog::Computed.new(opts)
-        logger, logger_str = OctocatalogDiff::Spec.setup_logger
-        expect { obj.send(:bootstrap, logger) }.not_to raise_error
-        expect(logger_str.string).to match(/Symlinked/)
-        expect(logger_str.string).to match(%r{Installed fact file at.*/var/yaml/facts/rspec-node-github.net.yaml})
-      ensure
-        OctocatalogDiff::Spec.clean_up_tmpdir(dir)
-      end
+      dir = OctocatalogDiff::Spec.extract_fixture_repo('simple-repo')
+      opts = {
+        node: 'rspec-node-github.net',
+        branch: 'this-branch-is-invalid-on-purpose',
+        bootstrapped_dir: File.join(dir, 'git-repo'),
+        basedir: File.join(dir, 'git-repo'),
+        fact_file: OctocatalogDiff::Spec.fixture_path('facts/valid-facts.yaml')
+      }
+      obj = OctocatalogDiff::Catalog::Computed.new(opts)
+      logger, logger_str = OctocatalogDiff::Spec.setup_logger
+      expect { obj.send(:bootstrap, logger) }.not_to raise_error
+      expect(logger_str.string).to match(/Symlinked/)
+      expect(logger_str.string).to match(%r{Installed fact file at.*/var/yaml/facts/rspec-node-github.net.yaml})
+    ensure
+      OctocatalogDiff::Spec.clean_up_tmpdir(dir)
     end
   end
 
   describe '#assert_that_puppet_environment_directory_exists' do
     before(:each) do
-      allow(File).to receive(:"directory?").with('/tmp/assert/environments/yup').and_return(true)
-      allow(File).to receive(:"directory?").with('/tmp/assert/environments/nope').and_return(false)
+      allow(File).to receive(:directory?).with('/tmp/assert/environments/yup').and_return(true)
+      allow(File).to receive(:directory?).with('/tmp/assert/environments/nope').and_return(false)
     end
 
     context 'when preserve_environments is set' do
@@ -325,7 +315,7 @@ describe OctocatalogDiff::Catalog::Computed do
 
       context 'and environment is not specified' do
         it 'should return without raising error when directory exists' do
-          allow(File).to receive(:"directory?").with('/tmp/assert/environments/production').and_return(true)
+          allow(File).to receive(:directory?).with('/tmp/assert/environments/production').and_return(true)
           described_object = described_class.allocate
           described_object.instance_variable_set('@options', preserve_environments: true)
           described_object.instance_variable_set('@builddir', OpenStruct.new(tempdir: '/tmp/assert'))
@@ -333,7 +323,7 @@ describe OctocatalogDiff::Catalog::Computed do
         end
 
         it 'should raise Errno::ENOENT when directory does not exist' do
-          allow(File).to receive(:"directory?").with('/tmp/assert/environments/production').and_return(false)
+          allow(File).to receive(:directory?).with('/tmp/assert/environments/production').and_return(false)
           described_object = described_class.allocate
           described_object.instance_variable_set('@options', preserve_environments: true, environment: 'nope')
           described_object.instance_variable_set('@builddir', OpenStruct.new(tempdir: '/tmp/assert'))
@@ -345,8 +335,8 @@ describe OctocatalogDiff::Catalog::Computed do
     context 'when preserve_environments is not set' do
       context 'and environment is specified' do
         it 'should return without raising error when directory exists' do
-          allow(File).to receive(:"directory?").with('/tmp/assert/environments/production').and_return(false)
-          allow(File).to receive(:"directory?").with('/tmp/assert/environments/custom').and_return(true)
+          allow(File).to receive(:directory?).with('/tmp/assert/environments/production').and_return(false)
+          allow(File).to receive(:directory?).with('/tmp/assert/environments/custom').and_return(true)
           described_object = described_class.allocate
           described_object.instance_variable_set('@options', environment: 'custom')
           described_object.instance_variable_set('@builddir', OpenStruct.new(tempdir: '/tmp/assert'))
@@ -354,8 +344,8 @@ describe OctocatalogDiff::Catalog::Computed do
         end
 
         it 'should raise Errno::ENOENT when directory does not exist' do
-          allow(File).to receive(:"directory?").with('/tmp/assert/environments/production').and_return(true)
-          allow(File).to receive(:"directory?").with('/tmp/assert/environments/custom').and_return(false)
+          allow(File).to receive(:directory?).with('/tmp/assert/environments/production').and_return(true)
+          allow(File).to receive(:directory?).with('/tmp/assert/environments/custom').and_return(false)
           described_object = described_class.allocate
           described_object.instance_variable_set('@options', environment: 'custom')
           described_object.instance_variable_set('@builddir', OpenStruct.new(tempdir: '/tmp/assert'))
@@ -365,7 +355,7 @@ describe OctocatalogDiff::Catalog::Computed do
 
       context 'and environment is not specified' do
         it 'should return without raising error when directory exists' do
-          allow(File).to receive(:"directory?").with('/tmp/assert/environments/production').and_return(true)
+          allow(File).to receive(:directory?).with('/tmp/assert/environments/production').and_return(true)
           described_object = described_class.allocate
           described_object.instance_variable_set('@options', {})
           described_object.instance_variable_set('@builddir', OpenStruct.new(tempdir: '/tmp/assert'))
@@ -373,7 +363,7 @@ describe OctocatalogDiff::Catalog::Computed do
         end
 
         it 'should raise Errno::ENOENT when directory does not exist' do
-          allow(File).to receive(:"directory?").with('/tmp/assert/environments/production').and_return(false)
+          allow(File).to receive(:directory?).with('/tmp/assert/environments/production').and_return(false)
           described_object = described_class.allocate
           described_object.instance_variable_set('@options', {})
           described_object.instance_variable_set('@builddir', OpenStruct.new(tempdir: '/tmp/assert'))

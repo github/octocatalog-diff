@@ -116,6 +116,7 @@ describe OctocatalogDiff::Util::Parallel do
         def two(_arg, _logger = nil)
           100.times do
             break if File.file?(File.join(ENV['OCTOCATALOG_DIFF_TEMPDIR'], 'one'))
+
             sleep 0.1
           end
           # Sometimes the system will still handle the second process if it's near-simultaneous
@@ -191,12 +192,12 @@ describe OctocatalogDiff::Util::Parallel do
       c = Foo.new
       one = OctocatalogDiff::Util::Parallel::Task.new(method: c.method(:my_method), args: 'abc', description: 'test1')
       expect do
-        logger = Logger.new(STDERR)
+        logger = Logger.new($stderr)
         OctocatalogDiff::Util::Parallel.run_tasks([one], logger, true)
       end.to output(/DEBUG.*Begin test1/).to_stderr_from_any_process
 
       expect do
-        logger = Logger.new(STDERR)
+        logger = Logger.new($stderr)
         OctocatalogDiff::Util::Parallel.run_tasks([one], logger, true)
       end.to output(/DEBUG.*Success test1/).to_stderr_from_any_process
     end
@@ -212,12 +213,12 @@ describe OctocatalogDiff::Util::Parallel do
       one = OctocatalogDiff::Util::Parallel::Task.new(method: c.method(:my_method), args: 'abc', description: 'test1')
       two = OctocatalogDiff::Util::Parallel::Task.new(method: c.method(:my_method), args: 'def', description: 'test2')
       expect do
-        logger = Logger.new(STDERR)
+        logger = Logger.new($stderr)
         OctocatalogDiff::Util::Parallel.run_tasks([one, two], logger, true)
       end.to output(/DEBUG.*Begin test[12]/).to_stderr_from_any_process
 
       expect do
-        logger = Logger.new(STDERR)
+        logger = Logger.new($stderr)
         OctocatalogDiff::Util::Parallel.run_tasks([one, two], logger, true)
       end.to output(/DEBUG.*Failed test[12]: RuntimeError (abc|def)/).to_stderr_from_any_process
     end

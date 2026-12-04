@@ -1,6 +1,6 @@
 node default {
-  if $::test_class {
-    include "test::${::test_class}"
+  if $facts['test_class'] {
+    include "test::${facts['test_class']}"
   } else {
     include test
   }

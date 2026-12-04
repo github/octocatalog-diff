@@ -1,7 +1,7 @@
 class foo {
   file { '/tmp/foo':
     owner   => 'foo',
-    content => $::environment,
+    content => $environment,
   }
 
   file { '/tmp/foo-static.txt':

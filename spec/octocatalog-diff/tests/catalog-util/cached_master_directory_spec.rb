@@ -14,7 +14,7 @@ describe OctocatalogDiff::CatalogUtil::CachedMasterDirectory do
     # Set up default options
     @default_options = {
       from_env: 'master',
-      master_cache_branch: 'master', # It's usually master but our fixture doesn't have origin
+      master_cache_branch: 'master' # It's usually master but our fixture doesn't have origin
     }
 
     # Make sure 'git' is available and works. This is used to check out branches of the
@@ -32,7 +32,7 @@ describe OctocatalogDiff::CatalogUtil::CachedMasterDirectory do
     @default_options[:basedir] = File.join(@git_checkout_dir, 'git-repo') unless @git_checkout_dir.nil?
 
     # If the fixture changes, this will have to be updated.
-    @master_sha = 'ff1928f3f8d9295c3f26b1de70977ed3eea9329e'
+    @master_sha = 'f829eeada50ced2b74ae3bfc960cef0078bb4c84'
   end
 
   after(:all) do
@@ -57,9 +57,8 @@ describe OctocatalogDiff::CatalogUtil::CachedMasterDirectory do
         "git rev-parse #{@default_options[:master_cache_branch]}",
         chdir: @default_options[:basedir]
       )
-      unless exitcode.exitstatus.zero?
-        raise "Error: failed to git rev-parse #{@default_options[:master_cache_branch]}: #{error}"
-      end
+      raise "Error: failed to git rev-parse #{@default_options[:master_cache_branch]}: #{error}" unless exitcode.exitstatus.zero?
+
       test_master_sha = out.strip
       expect(test_master_sha).to eq(@master_sha)
     end
@@ -310,7 +309,7 @@ describe OctocatalogDiff::CatalogUtil::CachedMasterDirectory do
 
       it 'should write the current sha to the cached master directory' do
         shafile = File.join(@cachedir, '.catalog-diff-master.sha')
-        expect(File.read(shafile)).to eq('ff1928f3f8d9295c3f26b1de70977ed3eea9329e')
+        expect(File.read(shafile)).to eq('f829eeada50ced2b74ae3bfc960cef0078bb4c84')
       end
 
       it 'should create a .catalogs directory' do
@@ -321,7 +320,7 @@ describe OctocatalogDiff::CatalogUtil::CachedMasterDirectory do
         str = @logger_str.string
         expect(str).to match(/Begin bootstrap cached master directory/)
         expect(str).to match(/Success bootstrap cached master directory/)
-        expect(str).to match(/Cached master directory bootstrapped to ff1928f3f8d9295c3f26b1de70977ed3eea9329e/)
+        expect(str).to match(/Cached master directory bootstrapped to f829eeada50ced2b74ae3bfc960cef0078bb4c84/)
         # There are more log messages too, but these are in other classes/methods
       end
     end

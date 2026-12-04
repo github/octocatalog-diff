@@ -5,7 +5,6 @@ require_relative 'facts/json'
 require_relative 'facts/yaml'
 require_relative 'facts/puppetdb'
 require_relative 'util/util'
-require_relative 'external/pson/pure'
 
 module OctocatalogDiff
   # Deal with facts in all forms, including:
@@ -46,6 +45,7 @@ module OctocatalogDiff
       return @node unless @node.nil? || @node.empty?
       return facts['name'] if facts.key?('name')
       return facts['values']['fqdn'] if facts.key?('values') && facts['values'].key?('fqdn')
+
       ''
     end
 
@@ -57,6 +57,7 @@ module OctocatalogDiff
     def facts(node = @node, timestamp = false)
       raise "Expected @facts to be a hash but it is a #{@facts.class}" unless @facts.is_a?(Hash)
       raise "Expected @facts['values'] to be a hash but it is a #{@facts['values'].class}" unless @facts['values'].is_a?(Hash)
+
       f = @facts.dup
       f['name'] = node unless node.nil? || node.empty?
       f['values'].delete('_timestamp')
@@ -69,29 +70,6 @@ module OctocatalogDiff
       f
     end
 
-    # Facts - Fudge the timestamp to right now and add include it in the facts when returned
-    # @return self
-    def fudge_timestamp
-      @timestamp = true
-      self
-    end
-
-    # Facts - remove one or more facts from the list.
-    # @param remove [String|Array<String>] Fact(s) to remove
-    # @return self
-    def without(remove)
-      r = remove.is_a?(Array) ? remove : [remove]
-      obj = dup
-      r.each { |fact| obj.remove_fact_from_list(fact) }
-      obj
-    end
-
-    # Facts - remove a fact from the list
-    # @param remove [String] Fact to remove
-    def remove_fact_from_list(remove)
-      @facts['values'].delete(remove)
-    end
-
     # Turn hash of facts into appropriate YAML for Puppet
     # @param node [String] Node name to override returned facts
     # @return [String] Puppet-compatible YAML facts
@@ -99,16 +77,9 @@ module OctocatalogDiff
       # Add the header that Puppet needs to treat this as facts. Save the results
       # as a string in the option.
       f = facts(node)
-      fact_file = f.to_yaml.split(/\n/)
+      fact_file = f.to_yaml.split("\n")
       fact_file[0] = '--- !ruby/object:Puppet::Node::Facts' if fact_file[0] =~ /^---/
       fact_file.join("\n")
-    end
-
-    # Turn hash of facts into appropriate YAML for Puppet
-    # @param node [String] Node name to override returned facts
-    # @return [String] Puppet-compatible YAML facts
-    def to_pson
-      PSON.generate(facts)
     end
 
     # Get the current value of a particular fact

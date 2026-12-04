@@ -48,6 +48,7 @@ module OctocatalogDiff
       # @return [String] Puppet version
       def puppet_version
         raise ArgumentError, '"puppet_binary" was not passed to OctocatalogDiff::Catalog::Computed' unless @puppet_binary
+
         @puppet_version ||= OctocatalogDiff::Util::PuppetVersion.puppet_version(@puppet_binary, @options)
       end
 
@@ -55,6 +56,7 @@ module OctocatalogDiff
       # @return [String] Compilation directory
       def compilation_dir
         raise 'Catalog was not built' if @builddir.nil?
+
         @builddir.tempdir
       end
 
@@ -67,6 +69,7 @@ module OctocatalogDiff
       def convert_file_resources(dry_run = false)
         return @options.key?(:basedir) if dry_run
         return false unless @options[:basedir]
+
         OctocatalogDiff::CatalogUtil::FileResources.convert_file_resources(self, environment)
       end
 
@@ -80,6 +83,7 @@ module OctocatalogDiff
         # Bootstrap directory if needed
         if !@options[:bootstrapped_dir].nil?
           raise Errno::ENOENT, "Invalid dir #{@options[:bootstrapped_dir]}" unless File.directory?(@options[:bootstrapped_dir])
+
           tmphash[:basedir] = @options[:bootstrapped_dir]
         elsif @options[:branch] == '.'
           if @options[:bootstrap_current]
@@ -113,15 +117,15 @@ module OctocatalogDiff
         bootstrap(logger)
         result = run_puppet(logger)
         @retries = result[:retries]
-        if (result[:exitcode]).zero?
+        if result[:exitcode].zero?
           begin
             @catalog = ::JSON.parse(result[:stdout])
             @catalog_json = result[:stdout]
             @error_message = nil
-          rescue ::JSON::ParserError => exc
+          rescue ::JSON::ParserError => e
             @catalog = nil
             @catalog_json = nil
-            @error_message = "Catalog has invalid JSON: #{exc.message}"
+            @error_message = "Catalog has invalid JSON: #{e.message}"
           end
         else
           @error_message = result[:stderr]
@@ -143,7 +147,6 @@ module OctocatalogDiff
           command_opts = @options.merge(
             node: @node,
             compilation_dir: @builddir.tempdir,
-            parser: @options.fetch(:parser, :default),
             puppet_binary: @puppet_binary,
             fact_file: @builddir.fact_file,
             dir: @builddir.tempdir,
@@ -159,7 +162,7 @@ module OctocatalogDiff
       def exec_puppet(logger)
         # This is the environment provided to the puppet command.
         env = {}
-        @pass_env_vars.each { |var| env[var] ||= ENV[var] }
+        @pass_env_vars.each { |var| env[var] ||= ENV.fetch(var, nil) }
 
         # This is the Puppet command itself
         env['OCD_PUPPET_BINARY'] = @puppet_command_obj.puppet_binary
@@ -179,8 +182,8 @@ module OctocatalogDiff
 
         begin
           scriptrunner.run(sr_run_opts)
-        rescue OctocatalogDiff::Util::ScriptRunner::ScriptException => exc
-          logger.warn "Puppet command failed: #{exc.message}" if logger
+        rescue OctocatalogDiff::Util::ScriptRunner::ScriptException => e
+          logger.warn "Puppet command failed: #{e.message}" if logger
         end
 
         {
@@ -194,6 +197,7 @@ module OctocatalogDiff
       def assert_that_puppet_environment_directory_exists
         target_dir = File.join(@builddir.tempdir, 'environments', environment)
         return if File.directory?(target_dir)
+
         raise Errno::ENOENT, "Environment directory #{target_dir} does not exist"
       end
 
@@ -215,7 +219,7 @@ module OctocatalogDiff
           result = exec_puppet(logger)
 
           # Success
-          if (result[:exitcode]).zero?
+          if result[:exitcode].zero?
             logger.debug("(#{@tag}) Catalog succeeded on try #{1 + retry_num} in #{Time.now - time_begin} seconds")
             first_brace = result[:stdout].index('{') || 0
             retval = {

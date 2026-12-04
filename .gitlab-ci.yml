@@ -1,19 +1,37 @@
 stages:
+  - test
   - build
   - publish
 
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
 default:
-  image: ruby:3.2.11
+  image: ruby:3.2
 
 variables:
   FF_SCRIPT_SECTIONS: "true"
 
+test:gem:
+  stage: test
+  image: docker:24
+  # services:
+  #   - docker:24-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+    PUPPET_VERSIONS: "8.34.0"
+    PUPPET_VERSION: "8.34.0"
+    RUBOCOP_TEST: "false"
+    RSPEC_TEST: "true"
+    RUBY_VERSION: "3.2"
+  script:
+    - docker build . --file Dockerfile --tag octocatalog-diff:ruby${RUBY_VERSION} --build-arg RUBY_VERSION=${RUBY_VERSION} --build-arg PUPPET_VERSION=${PUPPET_VERSION}
+    - docker run -e PUPPET_VERSION -e PUPPET_VERSIONS -e RSPEC_TEST -e RUBOCOP_TEST -e ENFORCE_COVERAGE octocatalog-diff:ruby${RUBY_VERSION} /app/script/cibuild
+
 build:gem:
   stage: build
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-    - if: '$CI_COMMIT_TAG'
   before_script:
     - export VERSION=$(sed -n "s/^[[:space:]]*VERSION = [\"']\([^\"']*\)[\"'].*/\1/p" lib/octocatalog-diff/version.rb)
     - |
@@ -25,10 +43,7 @@ build:gem:
   script:
     - |
       set -e
-      for spec in *.gemspec; do
-        echo "Building ${spec}... version ${VERSION}"
-        gem build "${spec}"
-      done
+      gem build octocatalog-diff.gemspec
     - ls -l *.gem
   artifacts:
     name: "octocatalog-diff-${CI_COMMIT_REF_SLUG}"
@@ -38,10 +53,6 @@ build:gem:
 
 publish:gem:stage:
   stage: publish
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-    - if: '$CI_COMMIT_TAG'
   dependencies:
     - build:gem
   before_script:
@@ -62,28 +73,27 @@ publish:gem:stage:
       set -e
       HOST="${GEMSTASH_STAGE_URL}/private"
       KEY="gemstash_stage"
+      GEM_FILE=$(ls *.gem)
 
-      for GEM_FILE in *.gem; do
-        echo "Pushing ${GEM_FILE} to ${HOST}..."
+      echo "Pushing ${GEM_FILE} to ${HOST}..."
 
-        set +e
-        OUTPUT=$(gem push --verbose --key "${KEY}" --host "${HOST}" "${GEM_FILE}" 2>&1)
-        STATUS=$?
-        set -e
+      set +e
+      OUTPUT=$(gem push --verbose --key "${KEY}" --host "${HOST}" "${GEM_FILE}" 2>&1)
+      STATUS=$?
+      set -e
 
-        echo "$OUTPUT"
+      echo "$OUTPUT"
 
-        if [ $STATUS -ne 0 ]; then
-          if echo "$OUTPUT" | grep -q "500 Internal Server Error"; then
-            echo "NOTICE: Gemstash returned 500 for ${GEM_FILE}, version likely already exists. Skipping..."
-          else
-            echo "ERROR: gem push failed for ${GEM_FILE}."
-            exit 1
-          fi
+      if [ $STATUS -ne 0 ]; then
+        if echo "$OUTPUT" | grep -q "500 Internal Server Error"; then
+          echo "NOTICE: Gemstash returned 500 for ${GEM_FILE}, version likely already exists. Skipping..."
         else
-          echo "Push successful: ${GEM_FILE}"
+          echo "ERROR: gem push failed for ${GEM_FILE}."
+          exit 1
         fi
-      done
+      else
+        echo "Push successful: ${GEM_FILE}"
+      fi
 
 publish:gem:prod:
   stage: publish
@@ -105,25 +115,24 @@ publish:gem:prod:
       set -e
       HOST="${GEMSTASH_PROD_URL}/private"
       KEY="gemstash_prod"
+      GEM_FILE=$(ls *.gem)
 
-      for GEM_FILE in *.gem; do
-        echo "Pushing ${GEM_FILE} to ${HOST}..."
+      echo "Pushing ${GEM_FILE} to ${HOST}..."
 
-        set +e
-        OUTPUT=$(gem push --verbose --key "${KEY}" --host "${HOST}" "${GEM_FILE}" 2>&1)
-        STATUS=$?
-        set -e
+      set +e
+      OUTPUT=$(gem push --verbose --key "${KEY}" --host "${HOST}" "${GEM_FILE}" 2>&1)
+      STATUS=$?
+      set -e
 
-        echo "$OUTPUT"
+      echo "$OUTPUT"
 
-        if [ $STATUS -ne 0 ]; then
-          if echo "$OUTPUT" | grep -q "500 Internal Server Error"; then
-            echo "NOTICE: Gemstash returned 500 for ${GEM_FILE}, version likely already exists. Skipping..."
-          else
-            echo "ERROR: gem push failed for ${GEM_FILE}. Inspect manually."
-            exit 1
-          fi
+      if [ $STATUS -ne 0 ]; then
+        if echo "$OUTPUT" | grep -q "500 Internal Server Error"; then
+          echo "NOTICE: Gemstash returned 500 for ${GEM_FILE}, version likely already exists. Skipping..."
         else
-          echo "Push successful: ${GEM_FILE}"
+          echo "ERROR: gem push failed for ${GEM_FILE}."
+          exit 1
         fi
-      done
+      else
+        echo "Push successful: ${GEM_FILE}"
+      fi

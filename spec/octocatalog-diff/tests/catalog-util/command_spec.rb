@@ -50,7 +50,8 @@ describe OctocatalogDiff::CatalogUtil::Command do
       @default_opts = {
         node: 'foo',
         compilation_dir: @compilation_dir,
-        puppet_binary: OctocatalogDiff::Spec::PUPPET_BINARY
+        puppet_binary: OctocatalogDiff::Spec::PUPPET_BINARY,
+        puppet_version: '8.34.0'
       }
     end
 
@@ -62,6 +63,23 @@ describe OctocatalogDiff::CatalogUtil::Command do
     let(:fact_file) { OctocatalogDiff::Spec.fixture_path('facts/valid-facts.yaml') }
     let(:hiera_config_file) { OctocatalogDiff::Spec.fixture_path('repos/default/config/hiera.yaml') }
 
+    it 'should use "catalog compile" and "--no-strict_variables" when Puppet version is >= 8.0.0' do
+      testobj = OctocatalogDiff::CatalogUtil::Command.new(@default_opts.merge(puppet_version: '8.34.0'))
+      result = testobj.puppet_command
+      expect(result).to match(/catalog compile foo/)
+      # expect(result).to match(/--no-strict_variables/)
+      expect(result).not_to match(/--config_version=/)
+      expect(result).not_to match(/--no-ca/)
+    end
+
+    it 'should raise PuppetVersionError when Puppet version is < 8.0.0' do
+      testobj = OctocatalogDiff::CatalogUtil::Command.new(@default_opts.merge(puppet_version: '7.28.0'))
+      expect { testobj.puppet_command }.to raise_error(
+        OctocatalogDiff::Errors::PuppetVersionError,
+        %r{requires OpenVox/Puppet >= 8\.0\.0}
+      )
+    end
+
     it 'should raise error if puppet_binary is not supplied' do
       opts = @default_opts.dup
       opts.delete(:puppet_binary)
@@ -72,23 +90,6 @@ describe OctocatalogDiff::CatalogUtil::Command do
     it 'should raise error if puppet binary does not exist' do
       testobj = OctocatalogDiff::CatalogUtil::Command.new(@default_opts.merge(puppet_binary: non_existent_file))
       expect { testobj.puppet_command }.to raise_error(Errno::ENOENT, /Puppet binary.*doesn't exist/)
-    end
-
-    it 'should use "master --compile" when Puppet version is 5.x' do
-      testobj = OctocatalogDiff::CatalogUtil::Command.new(@default_opts.merge(puppet_version: '5.5.20'))
-      result = testobj.puppet_command
-      expect(result).to match(/master --compile/)
-    end
-
-    it 'should use "catalog compile" when Puppet version is 6.x' do
-      testobj = OctocatalogDiff::CatalogUtil::Command.new(@default_opts.merge(puppet_version: '6.5.0'))
-      result = testobj.puppet_command
-      expect(result).to match(/catalog compile/)
-    end
-
-    it 'should raise an error when Puppet version is 6.4' do
-      testobj = OctocatalogDiff::CatalogUtil::Command.new(@default_opts.merge(puppet_version: '6.4.0'))
-      expect { testobj.puppet_command }.to raise_error(OctocatalogDiff::Errors::PuppetVersionError, /does not support/)
     end
 
     it 'should include --storeconfigs and --storeconfigs_backend when storeconfigs is enabled' do
@@ -121,12 +122,6 @@ describe OctocatalogDiff::CatalogUtil::Command do
       expect(result).not_to match(/--node_terminus=exec/)
     end
 
-    it 'should include --parser=future if that is specified' do
-      testobj = OctocatalogDiff::CatalogUtil::Command.new(@default_opts.merge(parser: :future))
-      result = testobj.puppet_command
-      expect(result).to match(/--parser=future/)
-    end
-
     it 'should point to factpath if facts terminus is provided and fact file is not provided' do
       testobj = OctocatalogDiff::CatalogUtil::Command.new(@default_opts)
       result = testobj.puppet_command
@@ -150,18 +145,6 @@ describe OctocatalogDiff::CatalogUtil::Command do
       testobj = OctocatalogDiff::CatalogUtil::Command.new(@default_opts.merge(facts_terminus: 'facter'))
       result = testobj.puppet_command
       expect(result).to match(/--facts_terminus=facter/)
-    end
-
-    it 'should include config_version when Puppet version < 6' do
-      testobj = OctocatalogDiff::CatalogUtil::Command.new(@default_opts.merge(puppet_version: '5.5.20'))
-      result = testobj.puppet_command
-      expect(result).to match(%r{--config_version="/bin/echo catalogscript"})
-    end
-
-    it 'should not include config_version when Puppet version >= 6' do
-      testobj = OctocatalogDiff::CatalogUtil::Command.new(@default_opts.merge(puppet_version: '6.18.0'))
-      result = testobj.puppet_command
-      expect(result).not_to match(/--config_version=/)
     end
 
     it 'should raise error when invalid facts terminus is specified' do

@@ -24,33 +24,7 @@ describe 'a basic integration test' do
       end
 
       it 'should have no changes' do
-        pending 'catalog-diff failed' unless (@result[:exitcode]).zero?
-        diffs = OctocatalogDiff::Spec.remove_file_and_line(@result[:diffs])
-        expect(diffs.size).to eq(0), diffs.map(&:inspect).join("\n")
-      end
-    end
-
-    context 'and a v3 target catalog' do
-      before(:all) do
-        @result = OctocatalogDiff::Integration.integration(
-          spec_repo_old: 'default',
-          spec_fact_file: 'facts.yaml',
-          output_format: :json,
-          argv: [
-            '--to-catalog', OctocatalogDiff::Spec.fixture_path('catalogs/default-catalog-v3.json'),
-            '--hiera-config', 'environments/production/config/hiera.yaml',
-            '--hiera-path-strip', '/var/lib/puppet'
-          ]
-        )
-      end
-
-      it 'should run without an error' do
-        expect(@result[:exitcode]).not_to eq(-1), "Internal error: #{OctocatalogDiff::Integration.format_exception(@result)}"
-        expect(@result[:exitcode]).to eq(0), "Runtime error: #{@result[:logs]}"
-      end
-
-      it 'should have no changes' do
-        pending 'catalog-diff failed' unless (@result[:exitcode]).zero?
+        pending 'catalog-diff failed' unless @result[:exitcode].zero?
         diffs = OctocatalogDiff::Spec.remove_file_and_line(@result[:diffs])
         expect(diffs.size).to eq(0), diffs.map(&:inspect).join("\n")
       end
@@ -86,7 +60,7 @@ describe 'a basic integration test' do
       expect(@diffs).to include(
         [
           '!',
-          "System::Root_ssh_key\fAAAAB3NzaC1yc2EAAAADAQABAAAAYQDR8yC4LVV3e8lyl6USr3DmNahuEVcDIIy/ILH09/s2UVXG3k1fjYyBJYaAcbaws2bZj2ilhYxeTbeC2uRgeQDCq+9yRZE07Frf7BWExIFChgy5mpxZ2gIDrBhEZjwEaoE=\fparameters", # rubocop:disable Metrics/LineLength
+          "System::Root_ssh_key\fAAAAB3NzaC1yc2EAAAADAQABAAAAYQDR8yC4LVV3e8lyl6USr3DmNahuEVcDIIy/ILH09/s2UVXG3k1fjYyBJYaAcbaws2bZj2ilhYxeTbeC2uRgeQDCq+9yRZE07Frf7BWExIFChgy5mpxZ2gIDrBhEZjwEaoE=\fparameters", # rubocop:disable Layout/LineLength
           { 'blah' => 'Foo' },
           nil
         ]
@@ -103,7 +77,7 @@ describe 'a basic integration test' do
             'parameters' => {
               'user' => 'root',
               'type' => 'ssh-rsa',
-              'key' => 'AAAAB3NzaC1yc2EAAAADAQABAAAAYQDWi50hxBpNRIoBHylzXkARdWJAHRRDqD7vLY1AdXTvBed7dHVt0XK99zSaYWV1xo+p94W9PdQyp3hrSQtifK8zL5g0pvCHal4JODo7FNHreJDJZCguV41OviM/7jdVBAs=' # rubocop:disable Metrics/LineLength
+              'key' => 'AAAAB3NzaC1yc2EAAAADAQABAAAAYQDWi50hxBpNRIoBHylzXkARdWJAHRRDqD7vLY1AdXTvBed7dHVt0XK99zSaYWV1xo+p94W9PdQyp3hrSQtifK8zL5g0pvCHal4JODo7FNHreJDJZCguV41OviM/7jdVBAs=' # rubocop:disable Layout/LineLength
             }
           }
         ]

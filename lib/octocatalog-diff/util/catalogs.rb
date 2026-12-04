@@ -50,10 +50,10 @@ module OctocatalogDiff
         # Update any tasks for catalogs that do not need to be compiled. This is the case when --catalog-only
         # is specified and only one catalog is to be built. This will change matching catalog tasks to the 'noop' type.
         catalog_tasks.map! do |x|
-          if @options["#{x[0]}_catalog".to_sym] == '-'
+          if @options[:"#{x[0]}_catalog"] == '-'
             x[1].args[:backend] = :noop
-          elsif @options["#{x[0]}_catalog".to_sym].is_a?(String)
-            x[1].args[:json] = File.read(@options["#{x[0]}_catalog".to_sym])
+          elsif @options[:"#{x[0]}_catalog"].is_a?(String)
+            x[1].args[:json] = File.read(@options[:"#{x[0]}_catalog"])
             x[1].args[:backend] = :json
           end
           x
@@ -146,12 +146,11 @@ module OctocatalogDiff
           # some defaults or otherwise-named options that must be set here.
           args = @options.merge(
             tag: key.to_s,
-            branch: @options["#{key}_env".to_sym] || '-',
-            bootstrapped_dir: @options["bootstrapped_#{key}_dir".to_sym],
+            branch: @options[:"#{key}_env"] || '-',
+            bootstrapped_dir: @options[:"bootstrapped_#{key}_dir"],
             basedir: @options[:basedir],
             compare_file_text: @options.fetch(:compare_file_text, true),
-            retry_failed_catalog: @options.fetch(:retry_failed_catalog, 0),
-            parser: @options["parser_#{key}".to_sym]
+            retry_failed_catalog: @options.fetch(:retry_failed_catalog, 0)
           )
           args[:basedir] ||= args[:bootstrapped_dir]
 
@@ -173,7 +172,7 @@ module OctocatalogDiff
             method: method(:build_catalog),
             validator: method(:catalog_validator),
             validator_args: { task: key },
-            description: "build_catalog for #{@options["#{key}_env".to_sym]}",
+            description: "build_catalog for #{@options[:"#{key}_env"]}",
             args: args
           )
 
@@ -209,7 +208,7 @@ module OctocatalogDiff
             result[key] = parallel_catalog_obj.output
 
             if task.args[:save_catalog]
-              File.open(task.args[:save_catalog], 'w') { |f| f.write(catalog.catalog_json) }
+              File.write(task.args[:save_catalog], catalog.catalog_json)
               @logger.debug "Saved catalog to #{task.args[:save_catalog]}"
             end
           else
@@ -263,6 +262,7 @@ module OctocatalogDiff
       def catalog_validator(catalog = nil, _logger = @logger, _args = {})
         raise ArgumentError, "Expects a catalog, got #{catalog.class}" unless catalog.is_a?(OctocatalogDiff::Catalog)
         raise OctocatalogDiff::Errors::CatalogError, "Catalog failed: #{catalog.error_message}" unless catalog.valid?
+
         true
       end
     end

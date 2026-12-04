@@ -55,29 +55,17 @@ module OctocatalogDiff
         raise Errno::ENOENT, "Puppet binary #{@puppet_binary} doesn't exist" unless File.file?(@puppet_binary)
 
         puppet_version = Gem::Version.new(@options[:puppet_version])
-
-        # Node to compile
-        cmdline = []
-        # The 'puppet master --compile' command was removed in Puppet 6.x and replaced in
-        # Puppet 6.5 with an identically functioning 'puppet catalog compile' command.
-        # From versions 6.0.0 until 6.5.0 there is no compatible invocation method.
-        if puppet_version < Gem::Version.new('6.0.0')
-          cmdline.concat ['master', '--compile', Shellwords.escape(@node)]
-        elsif puppet_version < Gem::Version.new('6.5.0')
+        if puppet_version < Gem::Version.new('8.0.0')
           raise OctocatalogDiff::Errors::PuppetVersionError,
-                'Octocatalog-diff does not support Puppet versions >= 6.0.0 and < 6.5.0'
-        else
-          cmdline.concat ['catalog', 'compile', Shellwords.escape(@node)]
+                "Octocatalog-diff requires OpenVox/Puppet >= 8.0.0 (got #{puppet_version})"
         end
+
+        cmdline = ['catalog', 'compile', Shellwords.escape(@node)]
 
         # storeconfigs?
         if @options[:storeconfigs]
-          if @options[:storeconfigs_backend]
-            cmdline << '--storeconfigs'
-            cmdline << "--storeconfigs_backend=#{Shellwords.escape(@options[:storeconfigs_backend])}"
-          else
-            cmdline.concat %w(--storeconfigs --storeconfigs_backend=puppetdb)
-          end
+          backend = @options[:storeconfigs_backend] ? Shellwords.escape(@options[:storeconfigs_backend]) : 'puppetdb'
+          cmdline.concat ['--storeconfigs', "--storeconfigs_backend=#{backend}"]
         else
           cmdline << '--no-storeconfigs'
         end
@@ -85,12 +73,10 @@ module OctocatalogDiff
         # enc?
         if @options[:enc]
           raise Errno::ENOENT, "Did not find ENC as expected at #{@options[:enc]}" unless File.file?(@options[:enc])
+
           cmdline << '--node_terminus=exec'
           cmdline << "--external_nodes=#{Shellwords.escape(@options[:enc])}"
         end
-
-        # Future parser?
-        cmdline << '--parser=future' if @options[:parser] == :future
 
         # Path to facts, or a specific fact file?
         facts_terminus = @options.fetch(:facts_terminus, 'yaml')
@@ -112,18 +98,6 @@ module OctocatalogDiff
           --no-daemonize
           --color=false
         )
-
-        if puppet_version < Gem::Version.new('6.0.0')
-          # This config_version parameter causes an error when run with Puppet 6.x. Per
-          # the Puppet configuration settings docs, the below config_version argument
-          # may not actually be valid, but for backward compatibility's sake we'll keep it
-          # for the versions it has always worked with:
-          cmdline.concat ['--config_version="/bin/echo catalogscript"']
-
-          # The 'ca' configuration option was removed in Puppet 6, but we'll keep it
-          # for older versions:
-          cmdline.concat ['--no-ca']
-        end
 
         # Add environment - only make this variable if preserve_environments is used.
         # If preserve_environments is not used, the hard-coded 'production' here matches
@@ -163,13 +137,12 @@ module OctocatalogDiff
           unless opt =~ /\A--([^=\s]+)(=.+)?\z/
             raise ArgumentError, "Command line option '#{opt}' does not match format '--SOME_OPTION=SOME_VALUE'"
           end
+
           key = Regexp.last_match(1)
           val = Regexp.last_match(2)
 
           # The key should not contain any shell metacharacters. Ensure that this is the case.
-          unless key == Shellwords.escape(key)
-            raise ArgumentError, "Command line option '#{key}' is invalid."
-          end
+          raise ArgumentError, "Command line option '#{key}' is invalid." unless key == Shellwords.escape(key)
 
           # If val is nil, then it's a '--key' argument. Else, it's a '--key=value' argument. Escape
           # the value to ensure it do not break the shell interpretation.

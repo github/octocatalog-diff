@@ -2,7 +2,6 @@
 
 require_relative '../catalog'
 require_relative '../catalog-util/facts'
-require_relative '../external/pson/pure'
 require_relative '../util/httparty'
 
 require 'json'
@@ -15,7 +14,7 @@ module OctocatalogDiff
     class PuppetMaster < OctocatalogDiff::Catalog
       # Defaults
       DEFAULT_PUPPET_PORT_NUMBER = 8140
-      DEFAULT_PUPPET_SERVER_API = 3
+      DEFAULT_PUPPET_SERVER_API = 4
       PUPPET_MASTER_TIMEOUT = 60
 
       # Constructor
@@ -34,9 +33,7 @@ module OctocatalogDiff
       def initialize(options)
         super
 
-        unless @options[:node].is_a?(String) && @options[:node] != ''
-          raise ArgumentError, 'node must be a non-empty string'
-        end
+        raise ArgumentError, 'node must be a non-empty string' unless @options[:node].is_a?(String) && @options[:node] != ''
 
         unless @options[:branch].is_a?(String) && @options[:branch] != ''
           raise ArgumentError, 'Environment must be a non-empty string'
@@ -48,7 +45,7 @@ module OctocatalogDiff
 
         @timeout = options.fetch(:puppet_master_timeout, options.fetch(:timeout, PUPPET_MASTER_TIMEOUT))
         @retry_failed_catalog = options.fetch(:retry_failed_catalog, 0)
-        @options[:puppet_master] += ":#{DEFAULT_PUPPET_PORT_NUMBER}" unless @options[:puppet_master] =~ /\:\d+$/
+        @options[:puppet_master] += ":#{DEFAULT_PUPPET_PORT_NUMBER}" unless @options[:puppet_master] =~ /:\d+$/
       end
 
       private
@@ -70,29 +67,6 @@ module OctocatalogDiff
       # https://docs.puppet.com/puppet/latest/http_api/http_catalog.html#parameters for explanation.
       def puppet_catalog_api(version)
         api_style = {
-          2 => {
-            url: "https://#{@options[:puppet_master]}/#{@options[:branch]}/catalog/#{@node}",
-            headers: {
-              'Accept' => 'text/pson'
-            },
-            parameters: {
-              'facts_format' => 'pson',
-              'facts' => CGI.escape(@facts.fudge_timestamp.without('trusted').to_pson),
-              'transaction_uuid' => SecureRandom.uuid
-            }
-          },
-          3 => {
-            url: "https://#{@options[:puppet_master]}/puppet/v3/catalog/#{@node}",
-            headers: {
-              'Accept' => 'text/pson'
-            },
-            parameters: {
-              'environment' => @options[:branch],
-              'facts_format' => 'pson',
-              'facts' => CGI.escape(@facts.fudge_timestamp.without('trusted').to_pson),
-              'transaction_uuid' => SecureRandom.uuid
-            }
-          },
           4 => {
             url: "https://#{@options[:puppet_master]}/puppet/v4/catalog",
             headers: {
@@ -119,9 +93,7 @@ module OctocatalogDiff
         params = api_style[version]
         return nil if params.nil?
 
-        unless @options[:puppet_master_token].nil?
-          params[:headers]['X-Authentication'] = @options[:puppet_master_token]
-        end
+        params[:headers]['X-Authentication'] = @options[:puppet_master_token] unless @options[:puppet_master_token].nil?
 
         params[:parameters] = params[:parameters].to_json if version >= 4
 

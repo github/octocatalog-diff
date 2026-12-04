@@ -80,67 +80,11 @@ describe OctocatalogDiff::Catalog::PuppetMaster do
 
       let(:api_url) do
         {
-          2 => 'https://fake-puppetmaster.non-existent-domain.com:8140/foobranch/catalog/foo',
-          3 => 'https://fake-puppetmaster.non-existent-domain.com:8140/puppet/v3/catalog/foo',
           4 => 'https://fake-puppetmaster.non-existent-domain.com:8140/puppet/v4/catalog'
         }
       end
 
-      let(:api_sets_environment) { { 2 => false, 3 => true } }
       let(:fixture_catalog) { 'catalogs/tiny-catalog.json' }
-
-      [2, 3].each do |api_version|
-        context "api v#{api_version}" do
-          before(:each) do
-            opts = { puppet_master_api_version: api_version }
-            @obj = OctocatalogDiff::Catalog::PuppetMaster.new(valid_options.merge(opts))
-            @logger, @logger_str = OctocatalogDiff::Spec.setup_logger
-            @obj.build(@logger)
-          end
-
-          it 'should post to the correct URL' do
-            expect(@url).to eq(api_url[api_version])
-          end
-
-          it 'should set the Accept header' do
-            expect(@opts[:headers]['Accept']).to eq('text/pson')
-          end
-
-          it 'should post the correct facts to HTTParty' do
-            answer = JSON.parse(File.read(OctocatalogDiff::Spec.fixture_path('facts/facts_esc.json')))
-            answer.delete('_timestamp')
-            # An extra 'unescape' is here because the facts are double escaped.
-            # See https://docs.puppet.com/puppet/latest/http_api/http_catalog.html#parameters
-            # and https://github.com/puppetlabs/puppet/pull/1818
-            data = CGI.unescape(@post_data['facts'], 'UTF-8')
-            result = JSON.parse(data)['values']
-            expect(result).to eq(answer)
-          end
-
-          it 'should set the environment in the parameters correctly for the API' do
-            expect(@post_data.key?('environment')).to eq(api_sets_environment[api_version])
-          end
-
-          it 'should parse the response and set instance variables correctly' do
-            expect(@obj.catalog).to be_a_kind_of(Hash)
-            expect(@obj.catalog_json).to be_a_kind_of(String)
-            expect(@obj.error_message).to eq(nil)
-          end
-
-          it 'should log correctly' do
-            logs = @logger_str.string
-            expect(logs).to match(/Start retrieving facts for foo from OctocatalogDiff::Catalog::PuppetMaster/)
-            expect(logs).to match(%r{Retrieving facts from.*fixtures/facts/facts_esc.yaml})
-            expect(logs).to match(%r{Retrieving facts from.*fixtures/facts/facts_esc.yaml})
-
-            answer = Regexp.new("Retrieve catalog from #{api_url[api_version]} environment foobranch")
-            expect(logs).to match(answer)
-
-            answer2 = Regexp.new("Response from #{api_url[api_version]} environment foobranch was 200")
-            expect(logs).to match(answer2)
-          end
-        end
-      end
 
       context 'api v4' do
         let(:fixture_catalog) { 'catalogs/tiny-catalog-v4-api.json' }
@@ -234,7 +178,7 @@ describe OctocatalogDiff::Catalog::PuppetMaster do
               body: 'Catalog compilation failed because something is wrong'
             }
           end
-          opts = { puppet_master_api_version: 3 }
+          opts = { puppet_master_api_version: 4 }
           @obj = OctocatalogDiff::Catalog::PuppetMaster.new(valid_options.merge(opts))
           @obj.build
         end

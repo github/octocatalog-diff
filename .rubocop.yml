@@ -1,7 +1,7 @@
 AllCops:
-  TargetRubyVersion: 3.1
+  TargetRubyVersion: 3.2
   DisplayCopNames: true
-  NewCops: enable
+  NewCops: disable
   SuggestExtensions: false
 
 Style/OneLineConditional:
@@ -78,4 +78,34 @@ Layout/HeredocIndentation:
 Layout/ExtraSpacing:
   Enabled: false
 Style/WordArray:
+  Enabled: false
+Naming/MemoizedInstanceVariableName:
+  Enabled: false
+Naming/PredicateMethod:
+  Enabled: false
+Style/OptionalBooleanParameter:
+  Enabled: false
+Style/OptionalArguments:
+  Enabled: false
+Style/OpenStructUse:
+  Enabled: false
+Style/FileWrite:
+  Enabled: false
+Style/SafeNavigation:
+  Enabled: false
+Lint/NonAtomicFileOperation:
+  Enabled: false
+Style/StringConcatenation:
+  Enabled: false
+Style/ConcatArrayLiterals:
+  Enabled: false
+Style/SlicingWithRange:
+  Enabled: false
+Style/HashExcept:
+  Enabled: false
+Style/HashEachMethods:
+  Enabled: false
+Lint/ConstantDefinitionInBlock:
+  Enabled: false
+Style/RedundantAssignment:
   Enabled: false

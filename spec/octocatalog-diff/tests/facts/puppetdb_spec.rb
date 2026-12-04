@@ -65,16 +65,6 @@ describe OctocatalogDiff::Facts::PuppetDB do
 
     let(:packages) { [] }
 
-    it 'should use the correct URL for API v3' do
-      opts = {
-        puppetdb_api_version: 3,
-        puppetdb_package_inventory: true,
-        puppetdb_url: 'https://foo.bar.baz:8081'
-      }
-      result = OctocatalogDiff::Facts::PuppetDB.fact_retriever(opts, 'foo.bar.com')
-      expect(result).to eq('name' => 'foo.bar.com', 'values' => { 'uri' => '/v3/nodes/foo.bar.com/facts' })
-    end
-
     it 'should use the correct URL for API v4' do
       opts = {
         puppetdb_api_version: 4,

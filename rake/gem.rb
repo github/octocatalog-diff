@@ -8,9 +8,9 @@ module OctocatalogDiff
   class Gem
     # Override version number from the environment
     def self.version
-      version = ENV['OCTOCATALOG_DIFF_VERSION'] || OctocatalogDiff::Version::VERSION
-      unless version == OctocatalogDiff::Version::VERSION
-        warn "WARNING: Using version #{version}, not #{OctocatalogDiff::Version::VERSION}"
+      version = ENV['OCTOCATALOG_DIFF_VERSION'] || OctocatalogDiff::VERSION
+      unless version == OctocatalogDiff::VERSION
+        warn "WARNING: Using version #{version}, not #{OctocatalogDiff::VERSION}"
       end
       version
     end
@@ -43,14 +43,14 @@ module OctocatalogDiff
 
     # Push the gem to rubygems
     def self.push
-      raise 'Cannot push version that does not match .version file' unless version == OctocatalogDiff::Version::VERSION
+      raise 'Cannot push version that does not match .version file' unless version == OctocatalogDiff::VERSION
       raise "The gem file doesn't exist: #{FINAL_GEMFILE}" unless File.file?(FINAL_GEMFILE)
       exec_command("gem push #{Shellwords.escape(FINAL_GEMFILE)}")
     end
 
     # Tag the release on GitHub
     def self.tag
-      raise 'Cannot tag version that does not match .version file' unless version == OctocatalogDiff::Version::VERSION
+      raise 'Cannot tag version that does not match .version file' unless version == OctocatalogDiff::VERSION
 
       # Make sure we have not released this version before
       exec_command('git fetch -t origin')

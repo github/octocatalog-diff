@@ -36,6 +36,7 @@ module OctocatalogDiff
 
         def validate(result, logger = Logger.new(StringIO.new))
           return true if @validator.nil?
+
           @validator.call(result, logger, @validator_args)
         end
       end
@@ -93,6 +94,7 @@ module OctocatalogDiff
         # Execute as per the requested method (serial or parallel) and handle results.
         exception = parallelized ? run_tasks_parallel(result, task_array, logger) : run_tasks_serial(result, task_array, logger)
         raise exception if exception && raise_exception
+
         result
       end
 
@@ -115,6 +117,7 @@ module OctocatalogDiff
           # simplecov doesn't see this because it's forked
           # :nocov:
           this_pid = fork do
+            Signal.trap('TERM') { Kernel.exit! 0 }
             ENV['OCTOCATALOG_DIFF_TEMPDIR'] ||= ipc_tempdir
             task_result = execute_task(task, logger)
             File.open(File.join(ipc_tempdir, "#{Process.pid}.dat"), 'w') { |f| f.write Marshal.dump(task_result) }
@@ -129,7 +132,10 @@ module OctocatalogDiff
             # Stream closed in parent/child race during test capture
           end
           begin
-            logger.reopen if logger.respond_to?(:reopen)
+            logdev = logger.instance_variable_get(:@logdev)
+            dev = logdev&.dev
+            fileno = dev.respond_to?(:fileno) ? dev.fileno : nil
+            logger.reopen if logger.respond_to?(:reopen) && (fileno.nil? || fileno > 2)
           rescue IOError
             # Ignore closed stream on reopen
           end
@@ -140,8 +146,10 @@ module OctocatalogDiff
           pidmap.each do |pid|
             status = Process.waitpid2(pid[0], Process::WNOHANG)
             next if status.nil?
+
             this_pid, exit_obj = status
             next unless this_pid && pidmap.key?(this_pid)
+
             index = pidmap[this_pid][:index]
             exitstatus = exit_obj.exitstatus
             raise "PID=#{this_pid} exited abnormally: #{exit_obj.inspect}" if exitstatus.nil?
@@ -155,6 +163,7 @@ module OctocatalogDiff
             logger.debug "PID=#{this_pid} completed in #{time_delta} seconds, #{input.length} bytes"
 
             next if result[index].status
+
             return result[index].exception
           end
         end
@@ -165,11 +174,9 @@ module OctocatalogDiff
       # where data files were stored.
       ensure
         pidmap.each do |pid, _pid_data|
-          begin
-            Process.kill('TERM', pid)
-          rescue Errno::ESRCH # rubocop:disable Lint/HandleExceptions
-            # If the process doesn't exist, that's fine.
-          end
+          Process.kill('TERM', pid)
+        rescue Errno::ESRCH
+          # If the process doesn't exist, that's fine.
         end
       end
 
@@ -186,6 +193,7 @@ module OctocatalogDiff
         task_array.each_with_index do |ele, task_counter|
           result[task_counter] = execute_task(ele, logger)
           next if result[task_counter].status
+
           return result[task_counter].exception
         end
         nil
@@ -201,24 +209,24 @@ module OctocatalogDiff
       # @return [OctocatalogDiff::Util::Parallel::Result] Parallel task result
       def self.execute_task(task, logger)
         begin
-          logger.debug("Begin #{task.description}") rescue IOError nil
+          logger.debug("Begin #{task.description}")
           output = task.execute(logger)
           result = Result.new(output: output, status: true, args: task.args)
-        rescue => exc
-          logger.debug("Failed #{task.description}: #{exc.class} #{exc.message}") rescue IOError nil
-          return Result.new(exception: exc, status: false, args: task.args)
+        rescue StandardError => e
+          logger.debug("Failed #{task.description}: #{e.class} #{e.message}")
+          return Result.new(exception: e, status: false, args: task.args)
         end
 
         begin
           if task.validate(output, logger)
-            logger.debug("Success #{task.description}") rescue IOError nil
+            logger.debug("Success #{task.description}")
           else
             raise "Failed #{task.description} validation (unspecified error)"
           end
-        rescue => exc
-          logger.warn("Failed #{task.description} validation: #{exc.class} #{exc.message}") rescue IOError nil
+        rescue StandardError => e
+          logger.warn("Failed #{task.description} validation: #{e.class} #{e.message}")
           result.status = false
-          result.exception = exc
+          result.exception = e
         end
 
         result

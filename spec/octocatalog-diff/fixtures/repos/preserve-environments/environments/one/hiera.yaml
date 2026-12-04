@@ -1,9 +1,9 @@
 ---
-:backends:
-  - yaml
-:yaml:
-  :datadir: /var/lib/puppet/environments/%{::environment}/hieradata
-:hierarchy:
-  - common
-:merge_behavior: deeper
-:logger: console
+version: 5
+defaults:
+  datadir: hieradata
+  data_hash: yaml_data
+
+hierarchy:
+  - name: "Common data"
+    path: "common.yaml"

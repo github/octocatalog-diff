@@ -1,14 +1,19 @@
 ---
-:backends:
-  - yaml
-:yaml:
-  :datadir: /var/lib/puppet/environments/%{::environment}/hieradata
-:hierarchy:
-  - servers/%{::fqdn}
-  - datacenter/%{::datacenter}
-  - platform/%{::virtual}
-  - os/%{::operatingsystem}/%{::lsbdistcodename}
-  - os/%{::operatingsystem}
-  - common
-:merge_behavior: deeper
-:logger: console
+version: 5
+defaults:
+  datadir: hieradata
+  data_hash: yaml_data
+
+hierarchy:
+  - name: "Per-node data"
+    path: "servers/%{facts.fqdn}.yaml"
+  - name: "Per-datacenter data"
+    path: "datacenter/%{datacenter}.yaml"
+  - name: "Per-platform data"
+    path: "platform/%{facts.virtual}.yaml"
+  - name: "Per-OS name data"
+    path: "os/%{facts.os.name}.yaml"
+  - name: "Per-OS codename data"
+    path: "os/%{facts.os.name}/%{facts.os.distro.codename}.yaml"
+  - name: "Common data"
+    path: "common.yaml"

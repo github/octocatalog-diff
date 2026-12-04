@@ -241,7 +241,7 @@ describe OctocatalogDiff::CatalogUtil::BuildDir do
         logger, _logger_str = OctocatalogDiff::Spec.setup_logger
         testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
         expect(File.file?(File.join(testobj.tempdir, 'puppetdb.conf'))).to eq(true)
-        content = File.read(File.join(testobj.tempdir, 'puppetdb.conf')).split(/\n/)
+        content = File.read(File.join(testobj.tempdir, 'puppetdb.conf')).split("\n")
         expect(content.size).to eq(3)
         expect(content[0]).to eq('[main]')
         expect(content[1]).to eq('server_urls = https://1.0.0.1:1')
@@ -260,7 +260,7 @@ describe OctocatalogDiff::CatalogUtil::BuildDir do
         logger, _logger_str = OctocatalogDiff::Spec.setup_logger
         testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
         expect(File.file?(File.join(testobj.tempdir, 'puppetdb.conf'))).to eq(true)
-        content = File.read(File.join(testobj.tempdir, 'puppetdb.conf')).split(/\n/)
+        content = File.read(File.join(testobj.tempdir, 'puppetdb.conf')).split("\n")
         expect(content.size).to eq(3)
         expect(content[0]).to eq('[main]')
         expect(content[1]).to eq('server_urls = https://1.0.0.1:1')
@@ -305,7 +305,7 @@ describe OctocatalogDiff::CatalogUtil::BuildDir do
       logger, _logger_str = OctocatalogDiff::Spec.setup_logger
       testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
       expect(File.file?(File.join(testobj.tempdir, 'routes.yaml'))).to eq(true)
-      content = File.read(File.join(testobj.tempdir, 'routes.yaml')).split(/\n/)
+      content = File.read(File.join(testobj.tempdir, 'routes.yaml')).split("\n")
       expect(content.size).to eq(7)
       routes_yaml = YAML.unsafe_load_file(File.join(testobj.tempdir, 'routes.yaml'))
       expect(routes_yaml).to eq('master' => {
@@ -325,147 +325,7 @@ describe OctocatalogDiff::CatalogUtil::BuildDir do
       }
     end
 
-    context 'hiera 3' do
-      context 'with relative path' do
-        it 'should install the hiera configuration file' do
-          options = default_options.merge(hiera_config: 'config/hiera.yaml')
-          logger, _logger_str = OctocatalogDiff::Spec.setup_logger
-          testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
-          hiera_yaml = File.join(testobj.tempdir, 'hiera.yaml')
-          expect(File.file?(hiera_yaml)).to eq(true)
-          hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
-          expect(hiera_cfg[:backends]).to eq(['yaml'])
-          expect(hiera_cfg[:yaml]).to eq(datadir: '/var/lib/puppet/environments/production/hieradata')
-        end
-      end
-
-      context 'with relative path including environments/production' do
-        it 'should install the hiera configuration file' do
-          options = default_options.merge(hiera_config: 'environments/production/config/hiera.yaml')
-          logger, _logger_str = OctocatalogDiff::Spec.setup_logger
-          testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
-          hiera_yaml = File.join(testobj.tempdir, 'hiera.yaml')
-          expect(File.file?(hiera_yaml)).to eq(true)
-          hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
-          expect(hiera_cfg[:backends]).to eq(['yaml'])
-          expect(hiera_cfg[:yaml]).to eq(datadir: '/var/lib/puppet/environments/production/hieradata')
-        end
-      end
-
-      context 'with relevant path and an alternate environment' do
-        let(:alternate_opts) do
-          {
-            basedir: OctocatalogDiff::Spec.fixture_path('repos/preserve-environments'),
-            hiera_config: 'hiera.yaml',
-            preserve_environments: true,
-            environment: 'one'
-          }
-        end
-
-        it 'should install the hiera configuration file' do
-          options = default_options.merge(alternate_opts)
-          logger, _logger_str = OctocatalogDiff::Spec.setup_logger
-          testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
-          hiera_yaml = File.join(testobj.tempdir, 'hiera.yaml')
-          expect(File.file?(hiera_yaml)).to eq(true)
-          hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
-          expect(hiera_cfg[:backends]).to eq(['yaml'])
-          expect(hiera_cfg[:yaml]).to eq(datadir: '/var/lib/puppet/environments/one/hieradata')
-        end
-
-        it 'should handle hiera_path_strip with respect to the environment' do
-          options = default_options.merge(alternate_opts.merge(hiera_path_strip: '/var/lib/puppet'))
-          logger, logger_str = OctocatalogDiff::Spec.setup_logger
-          testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
-          hiera_yaml = File.join(testobj.tempdir, 'hiera.yaml')
-          expect(File.file?(hiera_yaml)).to eq(true)
-          hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
-          expect(hiera_cfg[:backends]).to eq(['yaml'])
-          expect(hiera_cfg[:yaml]).to eq(datadir: File.join(testobj.tempdir, 'environments', 'one', 'hieradata'))
-          expect(logger_str.string).not_to match(/Hiera datadir for yaml doesn't seem to exist/)
-        end
-      end
-
-      context 'with relevant path including an alternate environment' do
-        let(:alternate_opts) do
-          {
-            basedir: OctocatalogDiff::Spec.fixture_path('repos/preserve-environments'),
-            hiera_config: 'environments/one/hiera.yaml',
-            preserve_environments: true,
-            environment: 'one'
-          }
-        end
-
-        it 'should install the hiera configuration file' do
-          options = default_options.merge(alternate_opts)
-          logger, _logger_str = OctocatalogDiff::Spec.setup_logger
-          testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
-          hiera_yaml = File.join(testobj.tempdir, 'hiera.yaml')
-          expect(File.file?(hiera_yaml)).to eq(true)
-          hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
-          expect(hiera_cfg[:backends]).to eq(['yaml'])
-          expect(hiera_cfg[:yaml]).to eq(datadir: '/var/lib/puppet/environments/one/hieradata')
-        end
-
-        it 'should handle hiera_path_strip with respect to the environment' do
-          options = default_options.merge(alternate_opts.merge(hiera_path_strip: '/var/lib/puppet'))
-          logger, logger_str = OctocatalogDiff::Spec.setup_logger
-          testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
-          hiera_yaml = File.join(testobj.tempdir, 'hiera.yaml')
-          expect(File.file?(hiera_yaml)).to eq(true)
-          hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
-          expect(hiera_cfg[:backends]).to eq(['yaml'])
-          expect(hiera_cfg[:yaml]).to eq(datadir: File.join(testobj.tempdir, 'environments', 'one', 'hieradata'))
-          expect(logger_str.string).not_to match(/Hiera datadir for yaml doesn't seem to exist/)
-        end
-      end
-
-      context 'with absolute path' do
-        it 'should install the hiera configuration file' do
-          options = default_options.merge(hiera_config: OctocatalogDiff::Spec.fixture_path('repos/default/config/hiera.yaml'))
-          logger, _logger_str = OctocatalogDiff::Spec.setup_logger
-          testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
-          hiera_yaml = File.join(testobj.tempdir, 'hiera.yaml')
-          expect(File.file?(hiera_yaml)).to eq(true)
-          hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
-          expect(hiera_cfg[:backends]).to eq(['yaml'])
-          expect(hiera_cfg[:yaml]).to eq(datadir: '/var/lib/puppet/environments/production/hieradata')
-        end
-      end
-
-      context 'with hiera_path specified' do
-        it 'should install the hiera configuration file' do
-          options = default_options.merge(
-            hiera_config: OctocatalogDiff::Spec.fixture_path('repos/default/config/hiera.yaml'),
-            hiera_path: 'hieradata'
-          )
-          logger, _logger_str = OctocatalogDiff::Spec.setup_logger
-          testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
-          hiera_yaml = File.join(testobj.tempdir, 'hiera.yaml')
-          expect(File.file?(hiera_yaml)).to eq(true)
-          hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
-          expect(hiera_cfg[:backends]).to eq(['yaml'])
-          expect(hiera_cfg[:yaml]).to eq(datadir: File.join(testobj.tempdir, 'environments', 'production', 'hieradata'))
-        end
-      end
-
-      context 'with hiera_path_strip specified' do
-        it 'should install the hiera configuration file' do
-          options = default_options.merge(
-            hiera_config: OctocatalogDiff::Spec.fixture_path('repos/default/config/hiera.yaml'),
-            hiera_path_strip: '/var/lib/puppet'
-          )
-          logger, logger_str = OctocatalogDiff::Spec.setup_logger
-          testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
-          hiera_yaml = File.join(testobj.tempdir, 'hiera.yaml')
-          expect(File.file?(hiera_yaml)).to eq(true)
-          hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
-          expect(hiera_cfg[:backends]).to eq(['yaml'])
-          expect(hiera_cfg[:yaml]).to eq(datadir: File.join(testobj.tempdir, 'environments', 'production', 'hieradata'))
-          expect(logger_str.string).not_to match(/Hiera datadir for yaml doesn't seem to exist/)
-        end
-      end
-
+    context 'hiera 5' do
       context 'testing for ArgumentError' do
         it 'should raise ArgumentError if hiera_config is not a string' do
           options = default_options.merge(
@@ -476,66 +336,33 @@ describe OctocatalogDiff::CatalogUtil::BuildDir do
             OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
           end.to raise_error(ArgumentError, /Called install_hiera_config with a Symbol argument/)
         end
-      end
 
-      context 'warning if directory not found' do
-        it 'should warn about not finding the hiera data directory' do
-          options = default_options.merge(
-            hiera_config: OctocatalogDiff::Spec.fixture_path('repos/default/config/hiera.yaml'),
-            hiera_path: 'aksdfjlkfjk'
-          )
-          logger, logger_str = OctocatalogDiff::Spec.setup_logger
-          testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
-          hiera_yaml = File.join(testobj.tempdir, 'hiera.yaml')
-          expect(File.file?(hiera_yaml)).to eq(true)
-          hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
-          expect(hiera_cfg[:backends]).to eq(['yaml'])
-          expect(hiera_cfg[:yaml]).to eq(datadir: File.join(testobj.tempdir, 'environments', 'production', 'aksdfjlkfjk'))
-          expect(logger_str.string).to match(%r{WARNING: Hiera datadir for yaml.+/environments/production/aksdfjlkfjk})
-        end
-      end
-
-      context 'using other backends' do
-        it 'should rewrite all datadir' do
-          options = default_options.merge(
-            hiera_config: OctocatalogDiff::Spec.fixture_path('repos/default/config/hiera-other-backends.yaml'),
-            hiera_path: 'hieradata'
-          )
-          logger, logger_str = OctocatalogDiff::Spec.setup_logger
-          testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
-          hiera_yaml = File.join(testobj.tempdir, 'hiera.yaml')
-          expect(File.file?(hiera_yaml)).to eq(true)
-          hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
-          expect(hiera_cfg[:backends]).to eq(%w(eyaml yaml json))
-          expect(hiera_cfg[:yaml]).to eq(datadir: File.join(testobj.tempdir, 'environments', 'production', 'hieradata'))
-          expect(hiera_cfg[:eyaml]).to eq(datadir: File.join(testobj.tempdir, 'environments', 'production', 'hieradata'))
-          expect(hiera_cfg[:json]).to eq(datadir: File.join(testobj.tempdir, 'environments', 'production', 'hieradata'))
-          expect(logger_str.string).not_to match(/Hiera datadir for yaml doesn't seem to exist/)
-          expect(logger_str.string).not_to match(/Hiera datadir for eyaml doesn't seem to exist/)
-          expect(logger_str.string).not_to match(/Hiera datadir for json doesn't seem to exist/)
-        end
-      end
-
-      # https://github.com/github/octocatalog-diff/issues/107
-      # https://docs.puppet.com/hiera/3.3/configuring.html#backends
-      context 'with backend as a string' do
-        it 'should handle backend declared as a single string' do
-          options = default_options.merge(
-            hiera_config: OctocatalogDiff::Spec.fixture_path('repos/default/config/hiera-backend-as-string.yaml'),
-            hiera_path: 'hieradata'
-          )
+        it 'should raise ArgumentError if hiera_config is not a string' do
+          options = default_options.merge(hiera_config: :chicken)
           logger, _logger_str = OctocatalogDiff::Spec.setup_logger
-          testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
-          hiera_yaml = File.join(testobj.tempdir, 'hiera.yaml')
-          expect(File.file?(hiera_yaml)).to eq(true)
-          hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
-          expect(hiera_cfg[:backends]).to eq('yaml')
-          expect(hiera_cfg[:yaml]).to eq(datadir: File.join(testobj.tempdir, 'environments', 'production', 'hieradata'))
+          expect do
+            OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
+          end.to raise_error(ArgumentError, /Called install_hiera_config with a Symbol argument/)
+        end
+
+        it 'should raise ArgumentError if hiera_config is not version 5' do
+          options = default_options.merge(hiera_config: OctocatalogDiff::Spec.fixture_path('facts/facts.yaml'))
+          logger, _logger_str = OctocatalogDiff::Spec.setup_logger
+          expect do
+            OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
+          end.to raise_error(ArgumentError, /Only Hiera v5 configuration is supported/)
+        end
+
+        it 'should install hiera configuration from relative path with and without environments prefix' do
+          ['config/hiera5-simple.yaml', 'environments/production/config/hiera5-simple.yaml'].each do |rel_path|
+            options = default_options.merge(hiera_config: rel_path, hiera_path: 'hieradata')
+            logger, _logger_str = OctocatalogDiff::Spec.setup_logger
+            testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
+            expect(File.file?(File.join(testobj.tempdir, 'hiera.yaml'))).to eq(true)
+          end
         end
       end
-    end
 
-    context 'hiera 5' do
       context 'with hiera_path specified' do
         it 'should raise error due to datadir in hierarchy' do
           options = default_options.merge(
@@ -559,9 +386,9 @@ describe OctocatalogDiff::CatalogUtil::BuildDir do
           expect(File.file?(hiera_yaml)).to eq(true)
           hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
           expect(hiera_cfg['defaults']).to eq('datadir' => File.join(testobj.tempdir, '/environments/production/hieradata'))
-          expect(hiera_cfg['hierarchy']).to include('name' => 'fqdn', 'path' => 'servers/%{::fqdn}.yaml')
-          expect(hiera_cfg['hierarchy']).to include('name' => 'datacenter', 'path' => 'datacenter/%{::datacenter}.yaml')
-          expect(hiera_cfg['hierarchy']).to include('name' => 'special', 'path' => 'special/%{::operatingsystem}.yaml')
+          expect(hiera_cfg['hierarchy']).to include('name' => 'fqdn', 'path' => 'servers/%{facts.networking.fqdn}.yaml')
+          expect(hiera_cfg['hierarchy']).to include('name' => 'datacenter', 'path' => 'datacenter/%{datacenter}.yaml')
+          expect(hiera_cfg['hierarchy']).to include('name' => 'special', 'path' => 'special/%{facts.os.name}.yaml')
         end
 
         it 'should raise error with symbolized keys due to datadir in hierarchy' do
@@ -586,9 +413,9 @@ describe OctocatalogDiff::CatalogUtil::BuildDir do
           expect(File.file?(hiera_yaml)).to eq(true)
           hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
           expect(hiera_cfg[:defaults]).to eq(datadir: File.join(testobj.tempdir, '/environments/production/hieradata'))
-          expect(hiera_cfg[:hierarchy]).to include(name: 'fqdn', path: 'servers/%{::fqdn}.yaml')
-          expect(hiera_cfg[:hierarchy]).to include(name: 'datacenter', path: 'datacenter/%{::datacenter}.yaml')
-          expect(hiera_cfg[:hierarchy]).to include(name: 'special', path: 'special/%{::operatingsystem}.yaml')
+          expect(hiera_cfg[:hierarchy]).to include(name: 'fqdn', path: 'servers/%{facts.networking.fqdn}.yaml')
+          expect(hiera_cfg[:hierarchy]).to include(name: 'datacenter', path: 'datacenter/%{datacenter}.yaml')
+          expect(hiera_cfg[:hierarchy]).to include(name: 'special', path: 'special/%{facts.os.name}.yaml')
         end
       end
 
@@ -604,10 +431,10 @@ describe OctocatalogDiff::CatalogUtil::BuildDir do
           expect(File.file?(hiera_yaml)).to eq(true)
           hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
           expect(hiera_cfg['defaults']).to eq('datadir' => File.join(testobj.tempdir, '/environments/production/hieradata'))
-          expect(hiera_cfg['hierarchy']).to include('name' => 'fqdn', 'path' => 'servers/%{::fqdn}.yaml')
-          expect(hiera_cfg['hierarchy']).to include('name' => 'datacenter', 'path' => 'datacenter/%{::datacenter}.yaml')
+          expect(hiera_cfg['hierarchy']).to include('name' => 'fqdn', 'path' => 'servers/%{facts.networking.fqdn}.yaml')
+          expect(hiera_cfg['hierarchy']).to include('name' => 'datacenter', 'path' => 'datacenter/%{datacenter}.yaml')
           expect(hiera_cfg['hierarchy']).to include('name' => 'special',
-                                                    'path' => 'special/%{::operatingsystem}.yaml',
+                                                    'path' => 'special/%{facts.os.name}.yaml',
                                                     'datadir' => File.join(testobj.tempdir, '/environments/production/special'))
         end
 
@@ -622,10 +449,10 @@ describe OctocatalogDiff::CatalogUtil::BuildDir do
           expect(File.file?(hiera_yaml)).to eq(true)
           hiera_cfg = YAML.unsafe_load_file(hiera_yaml)
           expect(hiera_cfg[:defaults]).to eq(datadir: File.join(testobj.tempdir, '/environments/production/hieradata'))
-          expect(hiera_cfg[:hierarchy]).to include(name: 'fqdn', path: 'servers/%{::fqdn}.yaml')
-          expect(hiera_cfg[:hierarchy]).to include(name: 'datacenter', path: 'datacenter/%{::datacenter}.yaml')
+          expect(hiera_cfg[:hierarchy]).to include(name: 'fqdn', path: 'servers/%{facts.networking.fqdn}.yaml')
+          expect(hiera_cfg[:hierarchy]).to include(name: 'datacenter', path: 'datacenter/%{datacenter}.yaml')
           expect(hiera_cfg[:hierarchy]).to include(name: 'special',
-                                                   path: 'special/%{::operatingsystem}.yaml',
+                                                   path: 'special/%{facts.os.name}.yaml',
                                                    datadir: File.join(testobj.tempdir, '/environments/production/special'))
         end
       end
@@ -646,7 +473,7 @@ describe OctocatalogDiff::CatalogUtil::BuildDir do
         fact_file = File.join(testobj.tempdir, 'var/yaml/facts/rspec-node.github.net.yaml')
         expect(File.file?(fact_file)).to eq(true)
 
-        yaml_content = File.read(fact_file).split(/\n/)
+        yaml_content = File.read(fact_file).split("\n")
         expect(yaml_content[0]).to eq('--- !ruby/object:Puppet::Node::Facts')
 
         yaml_content[0] = '---' # To avoid need for puppet gem
@@ -672,7 +499,7 @@ describe OctocatalogDiff::CatalogUtil::BuildDir do
         testobj = OctocatalogDiff::CatalogUtil::BuildDir.new(options, logger)
         fact_file = File.join(testobj.tempdir, 'var/yaml/facts/rspec-node.github.net.yaml')
         expect(File.file?(fact_file)).to eq(true)
-        yaml_content = File.read(fact_file).split(/\n/)
+        yaml_content = File.read(fact_file).split("\n")
         expect(yaml_content[0]).to eq('--- !ruby/object:Puppet::Node::Facts')
 
         yaml_content[0] = '---' # To avoid need for puppet gem
@@ -701,7 +528,7 @@ describe OctocatalogDiff::CatalogUtil::BuildDir do
         fact_file = File.join(testobj.tempdir, 'var/yaml/facts/rspec-node.github.net.yaml')
         expect(File.file?(fact_file)).to eq(true)
 
-        yaml_content = File.read(fact_file).split(/\n/)
+        yaml_content = File.read(fact_file).split("\n")
         expect(yaml_content[0]).to eq('--- !ruby/object:Puppet::Node::Facts')
 
         yaml_content[0] = '---' # To avoid need for puppet gem
@@ -730,7 +557,7 @@ describe OctocatalogDiff::CatalogUtil::BuildDir do
         fact_file = File.join(testobj.tempdir, 'var/yaml/facts/rspec-node.github.net.yaml')
         expect(File.file?(fact_file)).to eq(true)
 
-        yaml_content = File.read(fact_file).split(/\n/)
+        yaml_content = File.read(fact_file).split("\n")
         expect(yaml_content[0]).to eq('--- !ruby/object:Puppet::Node::Facts')
 
         yaml_content[0] = '---' # To avoid need for puppet gem

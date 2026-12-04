@@ -1,6 +1,6 @@
-lib = File.expand_path("lib", __dir__)
+lib = File.expand_path('lib', __dir__)
 $LOAD_PATH.unshift(lib) unless $LOAD_PATH.include?(lib)
-require "octocatalog-diff/version"
+require 'octocatalog-diff/version'
 
 Gem::Specification.new do |spec|
   spec.name        = 'octocatalog-diff'
@@ -18,28 +18,23 @@ Gem::Specification.new do |spec|
     for OpenVox 8 and Ruby >= 3.2.
   DESC
 
+  spec.metadata['homepage_uri']    = spec.homepage
+  spec.metadata['source_code_uri'] = spec.homepage
+  spec.metadata['changelog_uri']   = spec.homepage
+
   spec.files = Dir.glob('doc/**/*.md') \
           + Dir.glob('lib/**/*') \
           + Dir.glob('scripts/**/*') \
           + %w[LICENSE README.md bin/octocatalog-diff]
-  
+
   spec.require_paths = ['lib']
-  spec.executables = ['octocatalog-diff']
+  spec.executables   = ['octocatalog-diff']
+  spec.required_ruby_version = '>= 3.2'
 
-  spec.required_ruby_version = ['>= 3.2']
-
-  spec.metadata = {
-    'github_repo' => 'ssh://github.com/syseleven/octocatalog-diff',
-    'homepage_uri' => 'https://github.com/syseleven/octocatalog-diff',
-    'source_code_uri' => 'https://github.com/syseleven/octocatalog-diff',
-    'bug_tracker_uri' => 'https://github.com/syseleven/octocatalog-diff/issues',
-    'changelog_uri' => 'https://github.com/syseleven/octocatalog-diff/blob/master/doc/CHANGELOG.md',
-  }
-
-  spec.add_runtime_dependency 'diffy',    '>= 3.4.4', '< 4'
-  spec.add_runtime_dependency 'hashdiff', '>= 1.2.1', '< 2'
-  spec.add_runtime_dependency 'httparty', '>= 0.24.3', '< 1'
-  spec.add_runtime_dependency 'openvox',  '>= 8.19', '< 9'
-  spec.add_runtime_dependency 'parallel', '>= 2.3', '< 3'
-  spec.add_runtime_dependency 'rugged',   '>= 1.9.6', '< 2'
+  spec.add_dependency 'diffy',    '>= 3.4.4', '< 4'
+  spec.add_dependency 'hashdiff', '>= 1.2.1', '< 2'
+  spec.add_dependency 'httparty', '>= 0.24.3', '< 1'
+  spec.add_dependency 'openvox',  '>= 8.34.0', '< 9'
+  spec.add_dependency 'parallel', '>= 1.28', '< 3'
+  spec.add_dependency 'rugged',   '>= 1.9.6', '< 2'
 end

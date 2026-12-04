@@ -17,7 +17,7 @@ describe OctocatalogDiff::Cli::Options do
   describe '#parse_options' do
     it 'should return the correct version' do
       allow(described_class).to receive(:exit)
-      regexp = Regexp.new("^octocatalog-diff #{OctocatalogDiff::Version::VERSION}\n$")
+      regexp = Regexp.new("^octocatalog-diff #{OctocatalogDiff::VERSION}\n$")
       expect { run_optparse(['--version']) }.to output(regexp).to_stdout
     end
 

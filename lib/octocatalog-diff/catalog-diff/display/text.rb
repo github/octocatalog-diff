@@ -13,7 +13,7 @@ module OctocatalogDiff
       # Display the output from a diff in text format. Uses the 'diffy' gem to provide diffs in
       # blocks of text. Formats results in a logical Puppet output.
       class Text < OctocatalogDiff::CatalogDiff::Display
-        SEPARATOR = '*******************************************'.freeze
+        SEPARATOR = '*******************************************'
 
         # Generate the text representation of the 'diff' suitable for rendering in a console or log.
         # @param diff [Array<Diff results>] The diff which *must* be in this format
@@ -241,6 +241,7 @@ module OctocatalogDiff
         # @return [String] Location string
         def self.loc_string(loc, compilation_dir, logger)
           return nil if loc.nil? || !loc.is_a?(Hash) || loc['file'].nil? || loc['line'].nil?
+
           result = "#{loc['file']}:#{loc['line']}"
           if compilation_dir
             rex = Regexp.new('^' + Regexp.escape(compilation_dir + '/'))
@@ -290,6 +291,7 @@ module OctocatalogDiff
         # @return [Array<String>] Adjusted string_1, string_2
         def self.add_trailing_newlines(string_1, string_2)
           return [string_1, string_2] unless string_1 !~ /\n\Z/ && string_2 !~ /\n\Z/
+
           [string_1 + "\n", string_2 + "\n"]
         end
 
@@ -299,7 +301,7 @@ module OctocatalogDiff
         # @param string_in [String] Input string, which is a line of a diff from diffy
         # @return [String] Modified string
         def self.adjust_position_of_plus_minus(string_in)
-          string_in.sub(/\A(\e\[\d+m)?([\-\+])/, '\1\2 ')
+          string_in.sub(/\A(\e\[\d+m)?([-+])/, '\1\2 ')
         end
 
         # Convert trailing whitespace to underscore for display purposes. Also convert special
@@ -308,6 +310,7 @@ module OctocatalogDiff
         # @return [String] Modified string
         def self.make_trailing_whitespace_visible(string_in)
           return string_in unless string_in =~ /\A((?:.|\n){1,1000}?)(\s+)(\e\[0m)?\Z/
+
           beginning = Regexp.last_match(1)
           trailing_space = Regexp.last_match(2)
           end_escape = Regexp.last_match(3)
@@ -367,13 +370,15 @@ module OctocatalogDiff
 
           # Single line strings
           hash.keys.sort.map do |key|
-            next if hash[key] =~ /\n/
+            next if hash[key].is_a?(String) && hash[key] =~ /\n/
+
             result << left_pad(2 * depth + 4, [key.inspect, ': ', hash[key].inspect].join('')).green
           end
 
           # Multi-line strings
           hash.keys.sort.map do |key|
-            next if hash[key] !~ /\n/
+            next unless hash[key].is_a?(String) && hash[key] =~ /\n/
+
             result << left_pad(2 * depth + 4, [key.inspect, ': >>>'].join('')).green
             result.concat hash[key].split(/\n/).map(&:green)
             result << '<<<'.green
@@ -388,6 +393,7 @@ module OctocatalogDiff
         # @return [String] Truncated string
         def self.truncate_string(str, limit)
           return str if limit.nil? || str.length <= limit
+
           "#{str[0..limit]}..."
         end
 
@@ -445,6 +451,7 @@ module OctocatalogDiff
         # @return [String] Class name as output
         def self.class_name_for_diffy(class_name)
           return 'Integer' if class_name == 'Fixnum'
+
           class_name
         end
 
@@ -455,9 +462,12 @@ module OctocatalogDiff
         # @param obj [?] Object to be stringified
         # @return [String] String representation of object for diffy
         def self.stringify_for_diffy(obj)
+          return "{\n}" if obj == {}
+          return "[\n]" if obj == []
           return JSON.pretty_generate(obj) if OctocatalogDiff::Util::Util.object_is_any_of?(obj, [Hash, Array])
           return '""' if obj.is_a?(String) && obj == ''
           return obj if OctocatalogDiff::Util::Util.object_is_any_of?(obj, [String, Integer, Float])
+
           "#{class_name_for_diffy(obj.class)}: #{obj.inspect}"
         end
 
@@ -470,7 +480,7 @@ module OctocatalogDiff
         # @param logger [Logger] Logger object
         def self.adjust_for_display_datatype_changes(diff, option, logger = nil)
           diff.map! do |diff_obj|
-            if diff_obj[0] == '+' || diff_obj[0] == '-'
+            if ['+', '-'].include?(diff_obj[0])
               diff_obj[2] = 'undef' if diff_obj[2].nil?
               diff_obj
             else

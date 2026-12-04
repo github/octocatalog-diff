@@ -1,7 +1,7 @@
 class sitetest {
   file { '/tmp/sitetest':
     owner   => 'sitetest',
-    content => $::environment,
+    content => $environment,
   }
 
   file { '/tmp/sitetest-static.txt':

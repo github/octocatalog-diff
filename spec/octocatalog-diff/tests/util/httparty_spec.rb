@@ -9,7 +9,7 @@ describe OctocatalogDiff::Util::HTTParty do
     allow(obj).to receive(:code).and_return(code)
     allow(obj).to receive(:body).and_return(body)
     allow(obj).to receive(:headers).and_return(headers)
-    allow(::HTTParty).to receive(:get).with(url, options).and_return(obj)
+    allow(HTTParty).to receive(:get).with(url, options).and_return(obj)
   end
 
   def mock_post(url, options, code, body, headers)
@@ -17,7 +17,7 @@ describe OctocatalogDiff::Util::HTTParty do
     allow(obj).to receive(:code).and_return(code)
     allow(obj).to receive(:body).and_return(body)
     allow(obj).to receive(:headers).and_return(headers)
-    allow(::HTTParty).to receive(:post).with(url, options.merge(body: 'xxx')).and_return(obj)
+    allow(HTTParty).to receive(:post).with(url, options.merge(body: 'xxx')).and_return(obj)
   end
 
   describe '#get' do
@@ -93,29 +93,6 @@ describe OctocatalogDiff::Util::HTTParty do
             expect(result[:body]).to eq('this is not json')
             expect(result.key?(:parsed)).to eq(false)
             expect(result[:error]).to match(/JSON parse error:/)
-          end
-        end
-
-        context 'as PSON' do
-          it 'should return parsed PSON' do
-            resp = double('HTTParty')
-            allow(resp).to receive(:body).and_return('{"hello":"world"}')
-            allow(resp).to receive(:code).and_return(200)
-            allow(resp).to receive(:headers).and_return('content-type' => 'application/pson')
-            result = OctocatalogDiff::Util::HTTParty.httparty_response_parse(resp)
-            expect(result).to eq(code: 200, body: '{"hello":"world"}', parsed: { 'hello' => 'world' })
-          end
-
-          it 'should return error if PSON does not parse' do
-            resp = double('HTTParty')
-            allow(resp).to receive(:body).and_return('this is not json')
-            allow(resp).to receive(:code).and_return(200)
-            allow(resp).to receive(:headers).and_return('content-type' => 'application/pson')
-            result = OctocatalogDiff::Util::HTTParty.httparty_response_parse(resp)
-            expect(result[:code]).to eq(500)
-            expect(result[:body]).to eq('this is not json')
-            expect(result.key?(:parsed)).to eq(false)
-            expect(result[:error]).to match(/PSON parse error:/)
           end
         end
 
