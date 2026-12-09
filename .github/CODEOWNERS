@@ -1,6 +1,0 @@
-# Copilot code review pack: review guidance is owned like code (plan Q7, CP5).
-AGENTS.md                          @github/cloud-foundations
-/.github/copilot-instructions.md   @github/cloud-foundations
-/.github/instructions/             @github/cloud-foundations
-/.github/skills/                   @github/cloud-foundations
-/.github/workflows/copilot-*.yml   @github/cloud-foundations
