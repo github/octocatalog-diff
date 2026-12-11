@@ -35,6 +35,13 @@ This document is intended for people who may not be familiar with git, GitHub, a
     ./script/bootstrap
     ```
 
+    The development bundle pins Puppet to the gemspec's default version. To use
+    another supported version, set `PUPPET_VERSION` when bootstrapping (for
+    example, `PUPPET_VERSION=5.5.22 ./script/bootstrap`). The version and its
+    dependencies must be available in `vendor/cache`, since bootstrap installs
+    offline. This does not change the published gem's `puppet >= 5.5.0`
+    runtime requirement.
+
 1. Optional but recommended - run the test suite:
 
     ```
