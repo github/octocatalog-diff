@@ -33,7 +33,7 @@ function bootstrap() {
   time "${DIR}/script/bootstrap"
   bootstrap_exitcode=$?
 
-  if [ $? -ne 0 ]; then
+  if [ "$bootstrap_exitcode" -ne 0 ]; then
     echo "Bootstrap failed!"
     exit 1
   fi
