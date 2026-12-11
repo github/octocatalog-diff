@@ -5,6 +5,12 @@ on:
       - '*.*.*'
   workflow_dispatch:
 
+# Same access as the repository's default read-only token. Tighten it if
+# the jobs need less.
+permissions:
+  contents: read
+  packages: read
+
 jobs:
   build:
     name: Build and Release
