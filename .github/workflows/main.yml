@@ -1,5 +1,11 @@
 name: CI
 on: [push, pull_request, workflow_dispatch]
+# Same access as the repository's default read-only token. Tighten it if
+# the jobs need less.
+permissions:
+  contents: read
+  packages: read
+
 jobs:
   puppet-4-10-10:
     env:
